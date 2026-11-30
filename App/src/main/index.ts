@@ -5,6 +5,9 @@ import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSyn
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import os from 'node:os'
 import { createHash } from 'node:crypto'
+import { PASOS, marcar, marcasDe, type EstadoMarca } from './equipoNuevo'
+import { HERRAMIENTAS_BANDEJA, plantillaBandeja } from './bandeja'
+import { abrirApoyo, mostrarApoyo } from './apoyo'
 
 const dev = !app.isPackaged
 
@@ -24,7 +27,7 @@ const raiz = resolverRaiz()
 const sys32 = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')
 const POWERSHELL = join(sys32, 'WindowsPowerShell', 'v1.0', 'powershell.exe')
 /** Entorno heredado sin las variables que saltan confirmaciones o activan ganchos de prueba: solo la revisión automática las pasa, y las pasa ella, explícitamente. */
-const entornoLimpio = (): NodeJS.ProcessEnv => { const { NIT_AUTO: _a, NIT_SIN_PREGUNTAS: _s, NIT_AUTO_PRUEBA: _p, NIT_AUTO_PRUEBA_MAX: _m, NIT_AUTO_PRUEBA_CUBRE: _c, NIT_AUTO_FORZAR: _f, NIT_OPT_MODO: _o, ...resto } = process.env; return resto }
+const entornoLimpio = (): NodeJS.ProcessEnv => { const { NIT_AUTO: _a, NIT_SIN_PREGUNTAS: _s, NIT_AUTO_PRUEBA: _p, NIT_AUTO_PRUEBA_MAX: _m, NIT_AUTO_PRUEBA_CUBRE: _c, NIT_AUTO_FORZAR: _f, NIT_OPT_MODO: _o, NIT_GUIADA: _g, ...resto } = process.env; return resto }
 const CMD = join(sys32, 'cmd.exe')
 const TASKKILL = join(sys32, 'taskkill.exe')
 const FLTMC = join(sys32, 'fltmc.exe')
@@ -200,8 +203,8 @@ async function reabrirComoAdmin(): Promise<{ ok: boolean; mensaje: string }> {
   if (elevando) return { ok: false, mensaje: 'Ya se está pidiendo el permiso de administrador.' }
   elevando = true   // mientras dura el aviso de Windows no arranca ningún script: la app se cerrará si se concede
   if (await esAdmin()) { elevando = false; return { ok: false, mensaje: 'Ya tiene permisos de administrador.' } }
-  // Mismo .exe con el que se abrió: el lanzador fino de la carpeta del kit (Nitrit0.exe), el .exe único o, si no, el propio programa
-  const lanzador = join(raiz, 'Nitrit0.exe')
+  // Mismo .exe con el que se abrió: el lanzador fino de la carpeta del kit (Nitrit0_Total_Repair.exe), el .exe único o, si no, el propio programa
+  const lanzador = join(raiz, 'Nitrit0_Total_Repair.exe')
   const exe = process.env.PORTABLE_EXECUTABLE_FILE ?? (existsSync(lanzador) ? lanzador : process.execPath)
   // La instancia nueva no arrancaría con la actual viva (una sola ventana): se suelta el bloqueo y, si se cancela el UAC, se recupera
   app.releaseSingleInstanceLock()
@@ -232,28 +235,48 @@ function lanzarApp(e: Elemento): { ok: boolean; mensaje: string } {
   return { ok: true, mensaje: `Abierto: ${e.titulo}.` }
 }
 
-/** Nitrit0_Antivirus.exe (solo pack personal). Se abre por el Explorador para que arranque SIN administrador aunque el kit lo sea: con permisos elevados Windows no deja arrastrarle archivos desde el Explorador. */
-const exeAntivirus = join(raiz, 'Nitrit0_Antivirus.exe')
+/** Nitrit0_Verdict.exe (solo pack personal). Se abre por el Explorador para que arranque SIN administrador aunque el kit lo sea: con permisos elevados Windows no deja arrastrarle archivos desde el Explorador. */
+const exeAntivirus = join(raiz, 'Nitrit0_Verdict.exe')
 function abrirAntivirus(): { ok: boolean; mensaje: string } {
-  if (!existsSync(exeAntivirus)) return { ok: false, mensaje: 'Este pack no lleva el antivirus.' }
+  if (!existsSync(exeAntivirus)) return { ok: false, mensaje: 'Este pack no lleva Nitrit0 Verdict.' }
   const bloqueo = motivoBloqueo(exeAntivirus)
-  if (bloqueo) { historial(`BLOQUEADO Antivirus: ${bloqueo}`); return { ok: false, mensaje: `Error crítico: no se abre el antivirus porque Nitrit0_Antivirus.exe ${bloqueo}. Si lo has recompilado tú, ejecuta Regenerar_Integridad.ps1.` } }
+  if (bloqueo) { historial(`BLOQUEADO Antivirus: ${bloqueo}`); return { ok: false, mensaje: `Error crítico: no se abre Nitrit0 Verdict porque Nitrit0_Verdict.exe ${bloqueo}. Si lo has recompilado tú, ejecuta Regenerar_Integridad.ps1.` } }
   spawn(join(process.env.SystemRoot ?? 'C:\\Windows', 'explorer.exe'), [exeAntivirus], { detached: true, stdio: 'ignore' }).unref()   // ruta completa: la app puede ir elevada
-  historial(`Abrió Nitrit0 Antivirus (${exeAntivirus})`)
-  return { ok: true, mensaje: 'Abierto: Nitrit0 Antivirus.' }
+  historial(`Abrió Nitrit0 Verdict (${exeAntivirus})`)
+  return { ok: true, mensaje: 'Abierto: Nitrit0 Verdict.' }
 }
 
-/** «Clonar disco» (solo pack personal) no se ejecuta como script con ventanas de PowerShell: abre Nitrit0_Clonador.exe, que lleva el selector y la confirmación dentro de su propia pantalla. */
-const exeClonador = join(raiz, 'Nitrit0_Clonador.exe')
+const exeLimpieza = join(raiz, 'Nitrit0_Sweep.exe')
+function abrirLimpieza(): { ok: boolean; mensaje: string } {
+  if (!existsSync(exeLimpieza)) return { ok: false, mensaje: 'Este pack no lleva Nitrit0 Sweep.' }
+  const bloqueo = motivoBloqueo(exeLimpieza)
+  if (bloqueo) { historial(`BLOQUEADO Limpieza: ${bloqueo}`); return { ok: false, mensaje: `Error crítico: no se abre la limpieza porque Nitrit0_Sweep.exe ${bloqueo}. Si lo has recompilado tú, ejecuta Regenerar_Integridad.ps1.` } }
+  spawn(join(process.env.SystemRoot ?? 'C:\\Windows', 'explorer.exe'), [exeLimpieza], { detached: true, stdio: 'ignore' }).unref()   // ruta completa: la app puede ir elevada
+  historial(`Abrió Nitrit0 Sweep (${exeLimpieza})`)
+  return { ok: true, mensaje: 'Abierto: Nitrit0 Sweep.' }
+}
+/** Fecha del último diagnóstico guardado de este equipo (Historial.ps1: carpeta «EQUIPO» o «EQUIPO-serie», ficheros aaaammdd_hhmmss.json). */
+function ultimoDiagnostico(): number | null {
+  try {
+    const base = join(esPublico() ? join(os.tmpdir(), 'Nitrit0_Cache') : datos, 'Historial')
+    const equipo = os.hostname().replace(/[^\w.-]+/g, '_').toUpperCase()
+    const f = readdirSync(base, { withFileTypes: true }).filter((d) => d.isDirectory() && (d.name.toUpperCase() === equipo || d.name.toUpperCase().startsWith(`${equipo}-`)))
+      .flatMap((d) => readdirSync(join(base, d.name))).filter((n) => /^\d{8}_\d{6}\.json$/.test(n)).sort().at(-1)
+    return f ? new Date(+f.slice(0, 4), +f.slice(4, 6) - 1, +f.slice(6, 8), +f.slice(9, 11), +f.slice(11, 13)).getTime() : null
+  } catch { return null }
+}
+
+/** «Clonar disco» (solo pack personal) no se ejecuta como script con ventanas de PowerShell: abre Nitrit0_Disk.exe, que lleva el selector y la confirmación dentro de su propia pantalla. */
+const exeClonador = join(raiz, 'Nitrit0_Disk.exe')
 function abrirClonador(): { ok: boolean; mensaje: string } {
-  if (!existsSync(exeClonador)) return { ok: false, mensaje: 'Este pack no lleva el clonador de discos.' }
+  if (!existsSync(exeClonador)) return { ok: false, mensaje: 'Este pack no lleva Nitrit0 Disk.' }
   const bloqueo = motivoBloqueo(exeClonador)
-  if (bloqueo) { historial(`BLOQUEADO Clonador: ${bloqueo}`); return { ok: false, mensaje: `Error crítico: no se abre el clonador porque Nitrit0_Clonador.exe ${bloqueo}. Si lo has recompilado tú, ejecuta Regenerar_Integridad.ps1.` } }
+  if (bloqueo) { historial(`BLOQUEADO Clonador: ${bloqueo}`); return { ok: false, mensaje: `Error crítico: no se abre Nitrit0 Disk porque Nitrit0_Disk.exe ${bloqueo}. Si lo has recompilado tú, ejecuta Regenerar_Integridad.ps1.` } }
   const h = spawn(exeClonador, [], { cwd: raiz, detached: true, stdio: 'ignore' })
   h.once('error', () => psLanzar(exeClonador, [], raiz, true))   // si Windows rechaza el arranque directo (pide administrador), se reintenta pidiendo permiso
   h.unref()
-  historial(`Abrió Nitrit0 Clonador (${exeClonador})`)
-  return { ok: true, mensaje: 'Abierto: Nitrit0 Clonador.' }
+  historial(`Abrió Nitrit0 Disk (${exeClonador})`)
+  return { ok: true, mensaje: 'Abierto: Nitrit0 Disk.' }
 }
 
 // ---------- ¿Hay una versión superior de Windows? Solo pregunta a Windows Update (categoría «Upgrades», por su GUID, que no se traduce); no descarga ni instala nada ----------
@@ -292,11 +315,11 @@ function listarCambios(): SesionCambios[] {
   }
   return lista.sort((a, b) => b.id.localeCompare(a.id)).slice(0, 40)
 }
-function deshacerCambio(id: unknown): { ok: boolean; mensaje: string } {
+function deshacerCambio(id: unknown, enSitio = false): { ok: boolean; mensaje: string } {   // enSitio: lo pide la puesta a punto guiada y no cambia de pantalla
   if (typeof id !== 'string' || !listarCambios().some((x) => x.id === id && !x.deshecho)) return { ok: false, mensaje: 'Ese cambio ya no está disponible para deshacer.' }
   const el = leerCatalogo().elementos.find((x) => x.id === 'Deshacer_Cambios.ps1')
   if (!el) return { ok: false, mensaje: 'No encuentro la herramienta «Deshacer cambios».' }
-  return ejecutarScript(el, { NIT_AUTO: '1', NIT_DESHACER_ID: id })
+  return ejecutarScript(el, { NIT_AUTO: '1', NIT_DESHACER_ID: id }, enSitio ? 'guiada' : 'script')
 }
 
 /** shell.openPath devuelve un texto de error (vacío si fue bien): se pasa tal cual a la interfaz en vez de decir siempre «abierto». */
@@ -368,7 +391,7 @@ function copiarCuandoVuelva(local: string, nombre: string, intento = 0) {
 }
 
 // ---------- Scripts de mantenimiento con salida en vivo ----------
-interface Marcha { proc: ChildProcess; id: string; titulo: string; t0: number; limite: number; clase: string; cancelado: boolean; agotado: boolean; forzado: boolean; lineas: string[]; cola: string[]; restos: [string, string]; temporizadores: NodeJS.Timeout[]; forzar?: () => void }
+interface Marcha { proc: ChildProcess; id: string; titulo: string; t0: number; limite: number; clase: string; cancelado: boolean; agotado: boolean; forzado: boolean; sinCambios?: boolean; lineas: string[]; cola: string[]; restos: [string, string]; temporizadores: NodeJS.Timeout[]; forzar?: () => void }
 let marcha: Marcha | null = null
 // Salida pedida por la persona mientras había un script en marcha: se cierra desde `terminar`, cuando el registro ya está escrito.
 let salidaPendiente = false
@@ -382,7 +405,7 @@ const enviar = (canal: string, carga: unknown) => { try { if (!ventana.isDestroy
 const matar = (pid: number | undefined) => { if (pid) suelto(spawn(TASKKILL, ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }), 'taskkill') }
 const stamp = () => { const d = new Date(), p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}` }
 
-function ejecutarScript(e: Elemento, extraEnv: Record<string, string> = {}, clase: 'script' | 'diagnostico' | 'equilibrio' | 'auto' = 'script', alFin?: (correcto: boolean) => void): { ok: boolean; mensaje: string } {
+function ejecutarScript(e: Elemento, extraEnv: Record<string, string> = {}, clase: 'script' | 'diagnostico' | 'equilibrio' | 'auto' | 'guiada' = 'script', alFin?: (correcto: boolean) => void): { ok: boolean; mensaje: string } {
   if (marcha) return { ok: false, mensaje: `Ya hay algo en marcha: ${marcha.titulo}. Espera a que termine o cancélalo.` }
   if (elevando) return { ok: false, mensaje: 'Se está pidiendo el permiso de administrador: espera a que Windows responda.' }
   const ruta = join(raiz, 'Scripts', e.script!)
@@ -410,10 +433,15 @@ function ejecutarScript(e: Elemento, extraEnv: Record<string, string> = {}, clas
       // Write-Progreso (Comun.ps1): «paso a de t» y un texto corto para la barra de avance; no se añade a la salida.
       const pro = /^##PROGRESO##(.+)$/.exec(l.trim())
       if (pro) { try { const j = JSON.parse(pro[1]); enviar('ejec:progreso', { actual: Math.max(0, Number(j.a) || 0), total: Math.max(0, Number(j.t) || 0), texto: String(j.x ?? '').slice(0, 120) }) } catch { /* línea cortada: se ignora */ } return }
+      // Write-SinCambios (Comun.ps1): terminó bien pero no hizo el trabajo, así que «Equipo nuevo» no lo da por hecho
+      if (l.trim() === '##SINCAMBIOS##') { m.sinCambios = true; return }
       // Open-Informe (Comun.ps1) avisa con esta línea en vez de abrir el navegador.
       const inf = /^##INFORME##(.+)$/.exec(l.trim())
       if (inf) { const c = cargarInforme(inf[1]); if (c) enviar('ejec:informe', c); return }
       // Diagnostico_Para_App.ps1, Equilibrio_Para_App.ps1 y Arreglo_Automatico_Para_App.ps1 emiten sus resultados como JSON en una línea marcada.
+      // Puesta_Guiada_Para_App.ps1: sesión para deshacer y resultado; la pantalla guiada los pinta ella
+      const pg = /^##PG##(.+)$/.exec(l.trim())
+      if (pg) { try { enviar('ejec:pg', JSON.parse(pg[1])) } catch { /* línea cortada: se ignora */ } return }
       const dat = /^##(DX|EQ|AUTO)##(.+)$/.exec(l.trim())
       if (dat) {
         try {
@@ -485,6 +513,7 @@ function ejecutarScript(e: Elemento, extraEnv: Record<string, string> = {}, clas
     registroKit(`Script ${e.script}: ${motivo} en ${seg} s`, (codigo === 0 || cancel) && !m.agotado ? 'INFO' : 'AVISO')
     marcha = null
     const correcto = !m.cancelado && !m.agotado && codigo === 0
+    if (correcto && !m.sinCambios) guardarPaso(m.id, 'hecho')   // antes de avisar: la interfaz vuelve a leer al terminar
     enviar('ejec:fin', { id: m.id, titulo: m.titulo, codigo, motivo, seg, correcto, cancelado: cancel, registro })
     alFin?.(correcto)
     siguienteDeLaCola(m.cancelado)   // si la persona canceló, la cola se descarta: no se sigue con lo demás
@@ -516,19 +545,30 @@ function ejecutarScript(e: Elemento, extraEnv: Record<string, string> = {}, clas
 // La interfaz solo manda un id y una clave de opción; qué clave del registro se toca y qué valores son válidos lo decide el script, que lleva huella en Integridad.json.
 let colaAjustes: Promise<unknown> = Promise.resolve()
 let pendientesAjustes = 0
-function ajustesPs(args: string[]): Promise<unknown> {
-  const script = join(raiz, 'Scripts', 'Ajustes_Para_App.ps1')
+function ajustesPs(args: string[]): Promise<unknown> { return psMarcado('Ajustes_Para_App.ps1', '##AJ##', args, 60000) }
+/** Script que devuelve su resultado en una línea marcada con JSON (también cuando falla): se comprueba su huella antes de lanzarlo. */
+function psMarcado(nombre: string, marca: string, args: string[], timeout: number): Promise<unknown> {
+  const script = join(raiz, 'Scripts', nombre)
   for (const r of [script, join(raiz, 'Scripts', 'Comun.ps1'), ...dependencias(script)]) { const m = motivoBloqueo(r); if (m) return Promise.reject(new Error(`${basename(r)} bloqueado: ${m}`)) }
   const entorno = entornoLimpio()
   return new Promise((ok, fallo) =>
     execFile(POWERSHELL, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...args],
-      { windowsHide: true, maxBuffer: 2 << 20, timeout: 60000, cwd: os.tmpdir(), env: { ...entorno, NIT_RAIZ: raiz } },
+      { windowsHide: true, maxBuffer: 2 << 20, timeout, cwd: os.tmpdir(), env: { ...entorno, NIT_RAIZ: raiz } },
       (err, salida) => {
-        const linea = String(salida).split(/\r?\n/).find((l) => l.startsWith('##AJ##'))   // el script devuelve su error como JSON aunque salga con código 1
+        const linea = String(salida).split(/\r?\n/).find((l) => l.startsWith(marca))   // el script devuelve su error como JSON aunque salga con código 1
         if (!linea) return fallo(err ?? new Error('PowerShell no devolvió datos legibles.'))
-        try { ok(JSON.parse(linea.slice(6))) } catch { fallo(new Error('Respuesta ilegible del script de ajustes.')) }
+        try { ok(JSON.parse(linea.slice(marca.length))) } catch { fallo(new Error(`Respuesta ilegible de ${nombre}.`)) }
       })
   )
+}
+
+// ---------- Puesta a punto guiada (modo sencillo): qué se puede tocar lo decide la lista blanca del script; aquí solo pasan ids ----------
+function aplicarGuiada(p: { cambios?: unknown; programas?: unknown; temporales?: unknown; punto?: unknown }): { ok: boolean; mensaje: string } {
+  const textos = (v: unknown, patron: RegExp, max: number) => Array.isArray(v) && v.length <= max && v.every((x) => typeof x === 'string' && patron.test(x))
+  if (!textos(p?.cambios, /^[a-z]{1,30}$/, 30) || !textos(p?.programas, /^(registro|tienda)\|[^\x00-\x1f]{1,600}$/, 100)) return { ok: false, mensaje: 'Petición no válida.' }
+  const pedido = JSON.stringify({ cambios: p.cambios, programas: p.programas, temporales: p.temporales === true, punto: p.punto === true })
+  if (pedido.length > 30000) return { ok: false, mensaje: 'Son demasiados cambios de una vez.' }
+  return ejecutarScript({ id: 'guiada', titulo: 'Puesta a punto guiada', script: 'Puesta_Guiada_Para_App.ps1', timeout: 900 } as Elemento, { NIT_GUIADA: pedido }, 'guiada')
 }
 
 // ---------- Estado del equipo ----------
@@ -579,19 +619,26 @@ function refrescarTempCpu() {
     .catch((e) => { tempCpuFallos++; tempCpu = { cpu: null, cpuW: null, motivo: e instanceof Error ? e.message : 'No se pudo leer.' } })
     .finally(() => { tempCpuEnCurso = false; tempCpuHora = Date.now() })
 }
-let previa = os.cpus()
+let previa = os.cpus(), previaHora = 0, usoCpu = { cpu: 0, hilos: [] as number[] }
+/** La portada y el panel del lateral piden la lectura cada uno a su ritmo: dos muestras casi seguidas dan 0 %, así que se mide como mucho una vez por segundo. */
+function medirCpu() {
+  if (Date.now() - previaHora < 1000) return usoCpu
+  const ahora = os.cpus()
+  let inactivo = 0, total = 0
+  const hilos = ahora.map((c, i) => {
+    const p = (previa[i] ?? c).times, t = c.times   // si aparece un hilo nuevo (máquinas virtuales), cuenta desde la siguiente lectura
+    const parado = t.idle - p.idle
+    const suyo = (t.user - p.user) + (t.nice - p.nice) + (t.sys - p.sys) + (t.irq - p.irq) + parado
+    inactivo += parado; total += suyo
+    return suyo ? Math.round(100 * (1 - parado / suyo)) : 0
+  })
+  previa = ahora; previaHora = Date.now()
+  return (usoCpu = { cpu: total ? Math.round(100 * (1 - inactivo / total)) : 0, hilos })
+}
 async function vivo() {
   const gpu = await leerGpu()
   refrescarTempCpu()
-  const ahora = os.cpus()
-  let inactivo = 0, total = 0
-  ahora.forEach((c, i) => {
-    const p = previa[i].times, t = c.times
-    inactivo += t.idle - p.idle
-    total += (t.user - p.user) + (t.nice - p.nice) + (t.sys - p.sys) + (t.irq - p.irq) + (t.idle - p.idle)
-  })
-  previa = ahora
-  return { cpu: total ? Math.round(100 * (1 - inactivo / total)) : 0, ramUsadaGb: +((os.totalmem() - os.freemem()) / 2 ** 30).toFixed(1), ramGb: +(os.totalmem() / 2 ** 30).toFixed(1), gpu, cpuTemp: tempCpu?.cpu ?? null, cpuMotivo: tempCpu && tempCpu.cpu === null ? tempCpu.motivo : '' }
+  return { ...medirCpu(), ramUsadaGb: +((os.totalmem() - os.freemem()) / 2 ** 30).toFixed(1), ramGb: +(os.totalmem() / 2 ** 30).toFixed(1), gpu, cpuTemp: tempCpu?.cpu ?? null, cpuMotivo: tempCpu && tempCpu.cpu === null ? tempCpu.motivo : '' }
 }
 
 // ---------- Ajustes y favoritos (los mismos ficheros que el lanzador) ----------
@@ -601,6 +648,13 @@ type ModoTema = 'oscuro' | 'claro' | 'sistema'
 const modoTema = (): ModoTema => { const a = leerJson<{ Tema?: string; TemaModo?: string }>(rutaAjustes, {}); return a.TemaModo === 'sistema' || a.TemaModo === 'claro' || a.TemaModo === 'oscuro' ? a.TemaModo : a.Tema === 'claro' ? 'claro' : 'oscuro' }
 const temaEfectivo = (m: ModoTema): 'oscuro' | 'claro' => (m === 'sistema' ? (nativeTheme.shouldUseDarkColors ? 'oscuro' : 'claro') : m)
 const rutaFavs = join(datos, 'Favoritos.json')
+const leerPasos = () => marcasDe(leerJson<{ EquipoNuevo?: unknown }>(rutaAjustes, {}).EquipoNuevo, os.hostname())
+/** Marca, desmarca (estado null) o borra todo (paso null) lo de «Equipo nuevo» en este equipo. Lo que no sea un paso se ignora. */
+function guardarPaso(paso: string | null, estado: EstadoMarca | null) {
+  if (paso !== null && !(PASOS as readonly string[]).includes(paso)) return
+  const a = leerJson<Record<string, unknown>>(rutaAjustes, {})
+  escribirJson(rutaAjustes, { ...a, EquipoNuevo: marcar(a.EquipoNuevo, os.hostname(), paso, estado, Date.now()) })
+}
 // Las mismas cinco que trae el lanzador cuando todavía no existe Favoritos.json
 const FAVORITAS_INICIALES = ['Diagnóstico completo', 'Pantallazos y eventos', 'Licencias y BitLocker', 'Instalar apps básicas', 'Reparar Windows y Tienda']
 function leerJson<T>(ruta: string, defecto: T): T { try { return JSON.parse(quitarBom(readFileSync(ruta, 'utf8'))) as T } catch { return defecto } }
@@ -659,13 +713,15 @@ function aplicarPerfil(id: unknown): { ok: boolean; mensaje: string } {
   const el = { id: 'perfil', titulo: `Perfil ${p.titulo}`, script: 'Mantenimiento\\Optimizador_Personal.ps1', timeout: 900 } as Elemento
   const r = ejecutarScript(el, { NIT_OPT_MODO: p.modo }, 'script', (correcto) => {
     if (correcto) { escribirJson(rutaAjustes, { ...leerJson<Record<string, unknown>>(rutaAjustes, {}), PerfilUso: id }); registroKit(`Perfil de uso: ${p.titulo}`); montarBandeja() }
-    avisar('Nitrit0 Kit', correcto ? `Perfil ${p.titulo} aplicado.` : `No se pudo aplicar el perfil ${p.titulo}. Abre la app para ver el motivo.`)
+    avisar('Nitrit0 Total Repair', correcto ? `Perfil ${p.titulo} aplicado.` : `No se pudo aplicar el perfil ${p.titulo}. Abre la app para ver el motivo.`)
   })
-  if (!r.ok) avisar('Nitrit0 Kit', r.mensaje)
+  if (!r.ok) avisar('Nitrit0 Total Repair', r.mensaje)
   return r
 }
 
 const NOMBRE_TAREA = 'Nitrit0 Kit Bandeja'
+/** schtasks crea las tareas sin permiso para arrancar con batería y con un límite de 72 horas: se quitan las dos cosas. */
+const AJUSTAR_TAREA = `$ErrorActionPreference = 'Stop'; $t = Get-ScheduledTask -TaskName '${NOMBRE_TAREA}'; $t.Settings.DisallowStartIfOnBatteries = $false; $t.Settings.StopIfGoingOnBatteries = $false; $t.Settings.ExecutionTimeLimit = 'PT0S'; Set-ScheduledTask -InputObject $t | Out-Null`
 /** Un arranque con Windows que apunte a un pendrive fallaría cada vez que no esté puesto: se exige que la app esté en un disco fijo (también en el pack público, donde la persona lo activa a propósito). */
 const enUnidadExtraible = (ruta: string) => new Promise<boolean>((ok) => {
   if (!/^[A-Za-z]:/.test(ruta)) return ok(true)   // ruta de red u otra cosa que no es una letra de unidad
@@ -693,9 +749,10 @@ async function ponerArranque(activar: boolean, exeDestino?: string, rutaAj: stri
   if (await enUnidadExtraible(exe)) return { ok: false, mensaje: 'La app está en un pendrive o unidad externa: copia la carpeta del kit al disco del equipo, ábrela desde ahí y vuelve a activarlo.' }
   const r = await lanzar(['/create', '/tn', NOMBRE_TAREA, '/tr', `"${exe}" --bandeja`, '/sc', 'onlogon', '/rl', 'highest', '/f'])
   if (!r.ok) return { ok: false, mensaje: `No se pudo crear la tarea (hace falta administrador): ${r.texto}` }
+  const conBateria = await new Promise<boolean>((ok) => execFile(POWERSHELL, ['-NoProfile', '-Command', AJUSTAR_TAREA], { windowsHide: true, timeout: 30000 }, (err) => ok(!err)))
   escribirJson(rutaAj, { ...leerJson<Record<string, unknown>>(rutaAj, {}), Bandeja: true })
-  registroKit(`Arranque con Windows activado (${exe})`)
-  return { ok: true, mensaje: 'Listo: la app arrancará con Windows y se quedará junto al reloj.' }
+  registroKit(`Arranque con Windows activado (${exe})${conBateria ? '' : '; no se pudo permitir el arranque con batería'}`)
+  return { ok: true, mensaje: `Listo: la app arrancará con Windows y se quedará junto al reloj.${conBateria ? '' : ' En un portátil sin cargador puede que no arranque.'}` }
 }
 
 // ---------- Instalación pequeña en el equipo (Archivos de programa) ----------
@@ -704,44 +761,57 @@ async function ponerArranque(activar: boolean, exeDestino?: string, rutaAj: stri
 const raizSistema = `${(process.env.SystemDrive ?? 'C:').slice(0, 2)}\\`
 const programFiles = [process.env.ProgramFiles, process.env.ProgramW6432].find((p) => p && /^program files$/i.test(basename(p)) && resolve(dirname(p)).toLowerCase() === resolve(raizSistema).toLowerCase()) ?? join(raizSistema, 'Program Files')
 const dirInstalacion = join(programFiles, 'Nitrit0 Kit')
-const accesoInicio = join(process.env.ProgramData ?? 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Nitrit0 Kit.lnk')
+const accesoInicio = join(process.env.ProgramData ?? 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Nitrit0 Total Repair.lnk')
 const estaInstalada = () => resolve(raiz).toLowerCase() === resolve(dirInstalacion).toLowerCase()
-const hayInstalacion = () => existsSync(join(dirInstalacion, 'Nitrit0.exe'))
+const accesoAntiguo = join(dirname(accesoInicio), 'Nitrit0 Kit.lnk')   // nombres de antes del cambio: una instalación vieja se sigue reconociendo y quitando
+const hayInstalacion = () => ['Nitrit0_Total_Repair.exe', 'Nitrit0.exe'].some((n) => existsSync(join(dirInstalacion, n)))
 async function instalarEnEquipo(): Promise<{ ok: boolean; mensaje: string }> {
   if (dev) return { ok: false, mensaje: 'La instalación solo se hace con la app empaquetada.' }
   if (estaInstalada() || hayInstalacion()) return { ok: false, mensaje: 'Ya hay una instalación en este equipo.' }
   if (marcha) return { ok: false, mensaje: `Ya hay algo en marcha: ${marcha.titulo}. Espera a que termine.` }
-  // Dos formas de ir empaquetada: .exe único portable (PORTABLE_EXECUTABLE_FILE) o carpeta App\Motor con un lanzador Nitrit0.exe fino (arranca sin descomprimir nada)
+  // Dos formas de ir empaquetada: .exe único portable (PORTABLE_EXECUTABLE_FILE) o carpeta App\Motor con un lanzador Nitrit0_Total_Repair.exe fino (arranca sin descomprimir nada)
   const motor = join(raiz, 'App', 'Motor')
-  const enCarpeta = !process.env.PORTABLE_EXECUTABLE_FILE && existsSync(join(motor, 'Nitrit0 Kit.exe')) && existsSync(join(raiz, 'Nitrit0.exe'))
-  const exe = enCarpeta ? join(raiz, 'Nitrit0.exe') : process.env.PORTABLE_EXECUTABLE_FILE
+  const enCarpeta = !process.env.PORTABLE_EXECUTABLE_FILE && existsSync(join(motor, 'Nitrit0 Kit.exe')) && existsSync(join(raiz, 'Nitrit0_Total_Repair.exe'))
+  const exe = enCarpeta ? join(raiz, 'Nitrit0_Total_Repair.exe') : process.env.PORTABLE_EXECUTABLE_FILE
   if (!exe || !existsSync(exe)) return { ok: false, mensaje: 'No encuentro el .exe de la app.' }
   const existia = existsSync(dirInstalacion)
   try {
     mkdirSync(dirInstalacion, { recursive: true })
-    copyFileSync(exe, join(dirInstalacion, 'Nitrit0.exe'))
+    copyFileSync(exe, join(dirInstalacion, 'Nitrit0_Total_Repair.exe'))
     if (enCarpeta) cpSync(motor, join(dirInstalacion, 'App', 'Motor'), { recursive: true })
+    for (const f of ['Nitrit0_Sweep.exe', 'Nitrit0_Verdict.exe']) if (existsSync(join(raiz, f))) copyFileSync(join(raiz, f), join(dirInstalacion, f))   // si el pack los lleva
     cpSync(join(raiz, 'Scripts'), join(dirInstalacion, 'Scripts'), { recursive: true })
     mkdirSync(join(dirInstalacion, 'App', 'datos'), { recursive: true })
     copyFileSync(join(raiz, 'App', 'datos', 'herramientas.json'), join(dirInstalacion, 'App', 'datos', 'herramientas.json'))
     const d = join(dirInstalacion, 'Datos'); mkdirSync(d, { recursive: true })
     for (const f of ['kit.id', 'Integridad.json', 'Ajustes.json']) if (existsSync(join(datos, f))) copyFileSync(join(datos, f), join(d, f))
-    const nuevoExe = join(dirInstalacion, 'Nitrit0.exe')
-    shell.writeShortcutLink(accesoInicio, 'create', { target: nuevoExe, description: 'Nitrit0 Kit', icon: nuevoExe, iconIndex: 0 })
+    const nuevoExe = join(dirInstalacion, 'Nitrit0_Total_Repair.exe')
+    shell.writeShortcutLink(accesoInicio, 'create', { target: nuevoExe, description: 'Nitrit0 Total Repair', icon: nuevoExe, iconIndex: 0 })
     const r = await ponerArranque(true, nuevoExe, join(d, 'Ajustes.json'))
     registroKit(`Instalada en ${dirInstalacion}`)
-    return { ok: true, mensaje: r.ok ? 'Instalada en Archivos de programa: arrancará con Windows y la tienes en el menú Inicio.' : `Instalada en el menú Inicio, pero sin arranque con Windows: ${r.mensaje}` }
+    if (!r.ok) return { ok: true, mensaje: `Instalada en el menú Inicio, pero sin arranque con Windows: ${r.mensaje}` }
+    pasarALaInstalada(nuevoExe)
+    return { ok: true, mensaje: 'Instalada en Archivos de programa. Se abre esa copia, que se queda junto al reloj, y esta se cierra.' }
   } catch (err) {
     try { unlinkSync(accesoInicio) } catch { /* aún no existía */ }
     if (!existia) { try { rmSync(dirInstalacion, { recursive: true, force: true }) } catch { /* se queda a medias: se quita a mano */ } }
     return { ok: false, mensaje: `No se pudo instalar: ${(err as Error).message}` }
   }
 }
+/** Cierra esta copia (la del pendrive o la carpeta) y abre la instalada: así el icono se queda junto al reloj sin tener que hacer nada. */
+function pasarALaInstalada(exe: string) {
+  app.releaseSingleInstanceLock()   // con el bloqueo puesto, la copia nueva se cerraría al arrancar
+  const { PORTABLE_EXECUTABLE_FILE: _f, PORTABLE_EXECUTABLE_DIR: _d, ...env } = entornoLimpio()   // apuntan a la carpeta de origen
+  const h = spawn(exe, [], { cwd: dirname(exe), env, detached: true, stdio: 'ignore' })
+  h.once('error', (err) => { app.requestSingleInstanceLock(); registroKit(`No se pudo abrir la copia instalada: ${err.message}`); avisar('Nitrit0 Total Repair', 'Instalada, pero no se pudo abrir: búscala en el menú Inicio.') })
+  h.once('spawn', () => { h.unref(); setTimeout(() => { salirDeVerdad = true; app.quit() }, 1500) })   // da tiempo a leer el mensaje
+}
 async function quitarInstalacion(): Promise<{ ok: boolean; mensaje: string }> {
   if (!hayInstalacion() || basename(dirInstalacion) !== 'Nitrit0 Kit') return { ok: false, mensaje: 'No hay una instalación que quitar.' }
   if (marcha) return { ok: false, mensaje: `Ya hay algo en marcha: ${marcha.titulo}. Espera a que termine.` }   // el script en marcha puede estar leyendo de la carpeta que se borraría
   const tarea = await ponerArranque(false, undefined, join(dirInstalacion, 'Datos', 'Ajustes.json'))
   if (!tarea.ok) return { ok: false, mensaje: `No se quita la instalación: ${tarea.mensaje}` }   // sin quitar la tarea, borrar la carpeta la dejaría apuntando a un .exe que no existe
+  try { unlinkSync(accesoAntiguo) } catch { /* no estaba */ }
   try { unlinkSync(accesoInicio) } catch (err) { if ((err as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, mensaje: `No se pudo quitar el acceso del menú Inicio: ${(err as Error).message}` } }
   registroKit('Instalación quitada')
   if (estaInstalada()) {   // el .exe en marcha no se puede borrar: se espera a que la app se cierre
@@ -787,14 +857,14 @@ function vigilarMemoria() {
     const usado = 1 - os.freemem() / os.totalmem()
     if (usado < 0.9) return
     ultimaLimpiezaAuto = Date.now()
-    void liberarMemoria('auto').then((r) => avisar('Nitrit0 Kit', r.ok ? `La memoria estaba al ${Math.round(usado * 100)} %. ${r.mensaje}` : r.mensaje))
+    void liberarMemoria('auto').then((r) => avisar('Nitrit0 Total Repair', r.ok ? `La memoria estaba al ${Math.round(usado * 100)} %. ${r.mensaje}` : r.mensaje))
   }, 30_000)
 }
 
 let bandeja: Tray | null = null
 function limpiarDesdeBandeja() {
   void dialog.showMessageBox({ type: 'question', buttons: ['Cancelar', 'Limpiar'], defaultId: 0, cancelId: 0, title: 'Limpiar temporales', message: '¿Limpiar los archivos temporales de este equipo?', detail: 'Borra temporales de Windows, caché de navegadores y papelera. No toca documentos.' })
-    .then((r) => { if (r.response === 1) { mostrarVentana(); void lanzarId('LimpiarTemporalesEquipo.ps1').then((x) => { if (!x.ok) avisar('Nitrit0 Kit', x.mensaje) }) } })
+    .then((r) => { if (r.response === 1) { pedirAVentana('ver'); void lanzarId('LimpiarTemporalesEquipo.ps1').then((x) => { if (!x.ok) avisar('Nitrit0 Total Repair', x.mensaje) }) } })
 }
 /** Cancelar la ejecución y salir en cuanto `terminar` escriba el registro: ni doble aviso ni pérdida del log. */
 function cancelarYsalir() {
@@ -817,25 +887,44 @@ function montarBandeja() {
     bandeja = new Tray(nativeImage.createFromPath(ruta).resize({ width: 24, height: 24 }))
     bandeja.on('click', mostrarVentana)
   }
-  bandeja.setToolTip(`Nitrit0 Kit${actual ? ` · modo ${PERFILES[actual].titulo}` : ''}`)
-  bandeja.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Nitrit0 Kit', enabled: false },
-    { type: 'separator' },
-    ...(Object.keys(PERFILES) as IdPerfil[]).map((id) => ({ label: `${PERFILES[id].titulo} · ${PERFILES[id].ayuda}`, type: 'radio' as const, checked: actual === id, click: () => { aplicarPerfil(id) } })),
-    { type: 'separator' },
-    { label: 'Limpiar temporales…', click: limpiarDesdeBandeja },
-    { label: 'Liberar memoria ahora', click: () => { void liberarMemoria('manual').then((r) => avisar('Nitrit0 Kit', r.mensaje)) } },
-    { label: 'Liberar sola si la RAM pasa del 90 %', type: 'checkbox', checked: memoriaAutoActiva(), click: (i) => { escribirJson(rutaAjustes, { ...leerJson<Record<string, unknown>>(rutaAjustes, {}), MemoriaAuto: i.checked }); montarBandeja() } },
-    { label: 'Abrir Nitrit0 Kit', click: mostrarVentana },
-    { label: 'Salir', click: salirConAviso }
-  ]))
+  bandeja.setToolTip(`Nitrit0 Total Repair${actual ? ` · modo ${PERFILES[actual].titulo}` : ''}`)
+  const tecnico = leerJson<{ Modo?: string }>(rutaAjustes, {}).Modo === 'tecnico'
+  bandeja.setContextMenu(Menu.buildFromTemplate(plantillaBandeja({
+    tecnico, memoriaAuto: memoriaAutoActiva(), antivirus: existsSync(exeAntivirus), herramientas: tecnico ? herramientasPresentes() : [],
+    perfiles: (Object.keys(PERFILES) as IdPerfil[]).map((id) => ({ id, texto: `${PERFILES[id].titulo} · ${PERFILES[id].ayuda}`, activo: actual === id }))
+  }, {
+    abrir: mostrarVentana,
+    perfil: (id) => { aplicarPerfil(id) },
+    pedir: pedirAVentana,
+    limpiar: limpiarDesdeBandeja,
+    liberar: () => { void liberarMemoria('manual').then((r) => avisar('Nitrit0 Total Repair', r.mensaje)) },
+    memoriaAuto: (on) => { escribirJson(rutaAjustes, { ...leerJson<Record<string, unknown>>(rutaAjustes, {}), MemoriaAuto: on }); montarBandeja() },
+    antivirus: () => { const r = abrirAntivirus(); if (!r.ok) avisar('Nitrit0 Total Repair', r.mensaje) },
+    informes: abrirInformes,
+    herramienta: (id) => { void lanzarId(id).then((r) => { if (!r.ok) avisar('Nitrit0 Total Repair', r.mensaje) }) },
+    salir: salirConAviso
+  })))
+}
+/** Las de «Técnico» que de verdad se pueden abrir aquí: con su .exe y no vetadas en el pack público. */
+function herramientasPresentes(): string[] {
+  try {
+    const els = leerCatalogo().elementos
+    return HERRAMIENTAS_BANDEJA.filter((id) => { const e = els.find((x) => x.id === id); return !!e && !!resolverExe(e) && !(e.peligro && !e.publicoOk && esPublico()) })
+  } catch { return [] }   // catálogo bloqueado: el menú sale sin ellas
+}
+/** Muestra la ventana y le pide que haga lo mismo que harían sus botones. «ver» solo la enseña con el resultado. */
+function pedirAVentana(accion: string) { mostrarVentana(); ventana?.webContents.send('bandeja', accion) }
+function abrirInformes() {
+  const carpeta = join(baseTrabajo(), 'Informes')
+  try { mkdirSync(carpeta, { recursive: true }) } catch (err) { avisar('Nitrit0 Total Repair', `No se pudo abrir la carpeta de informes: ${(err as Error).message}`); return }
+  spawn(join(process.env.SystemRoot ?? 'C:\\Windows', 'explorer.exe'), [carpeta], { detached: true, stdio: 'ignore' }).unref()   // por el explorador: la app puede ir elevada
 }
 
 function crearVentana() {
   // El tema guardado se aplica ya a los botones de la ventana, no solo al pulsar el botón de tema
   const tema0 = temaEfectivo(modoTema())
   ventana = new BrowserWindow({
-    width: 1280, height: dev ? Number(process.env.NITRIT0_ALTO ?? 800) : 800, minWidth: 960, minHeight: 600, backgroundColor: tema0 === 'claro' ? '#FAFAFA' : '#141415', title: 'Nitrit0 Kit', show: !enBandeja, icon: app.isPackaged ? join(process.resourcesPath, 'icono.ico') : join(__dirname, '../../build/icono.ico'),   // .ico: lleva todos los tamaños y la barra de tareas coge el suyo (con un .png Windows reescala un solo tamaño)
+    width: 1280, height: dev ? Number(process.env.NITRIT0_ALTO ?? 800) : 800, minWidth: 960, minHeight: 600, backgroundColor: tema0 === 'claro' ? '#FAFAFA' : '#141415', title: 'Nitrit0 Total Repair', show: !enBandeja, icon: app.isPackaged ? join(process.resourcesPath, 'icono.ico') : join(__dirname, '../../build/icono.ico'),   // .ico: lleva todos los tamaños y la barra de tareas coge el suyo (con un .png Windows reescala un solo tamaño)
     titleBarStyle: 'hidden', titleBarOverlay: { ...colores[tema0], height: 40 },
     webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true }
   })
@@ -943,6 +1032,8 @@ app.whenReady().then(() => {
     }
     return Promise.reject(new Error('Petición de ajuste no válida.'))
   })
+  handle('guiadaLeer', () => psMarcado('Puesta_Guiada_Para_App.ps1', '##PG##', ['-Accion', 'Leer'], 180000))
+  handle('guiadaAplicar', (_e, p) => aplicarGuiada(p))
   handle('vivo', () => vivo())
   handle('perfil', (_e, id: unknown) => aplicarPerfil(id))
   handle('perfilPreguntado', () => { escribirJson(rutaAjustes, { ...leerJson<Record<string, unknown>>(rutaAjustes, {}), PerfilPreguntado: true }) })
@@ -951,12 +1042,14 @@ app.whenReady().then(() => {
   handle('memoriaAuto', (_e, on: unknown) => { escribirJson(rutaAjustes, { ...leerJson<Record<string, unknown>>(rutaAjustes, {}), MemoriaAuto: on === true }); montarBandeja() })
   handle('elevar', () => reabrirComoAdmin())
   handle('abrirAntivirus', () => abrirAntivirus())
+  handle('abrirLimpieza', () => abrirLimpieza())
+  handle('ultimoDiagnostico', () => ultimoDiagnostico())
   handle('versionWindows', () => comprobarVersionWindows())
   handle('historialCambios', () => listarCambios())
-  handle('deshacerCambio', (_e, id: unknown) => deshacerCambio(id))
+  handle('deshacerCambio', (_e, id: unknown, enSitio: unknown) => deshacerCambio(id, enSitio === true))
   handle('instalar', () => instalarEnEquipo())
   handle('quitarInstalacion', () => quitarInstalacion())
-  handle('estado', async () => { const c = await arranqueYAdmin(); return { instalada: estaInstalada(), hayInstalacion: hayInstalacion(), puedeInstalar: !dev, memoriaAuto: memoriaAutoActiva(), perfil: perfilActual(), preguntado: leerJson<{ PerfilPreguntado?: boolean }>(rutaAjustes, {}).PerfilPreguntado === true, arranque: c.arranque, admin: c.admin, ocultarPeligro: esPublico(), antivirus: existsSync(exeAntivirus), tema: modoTema(), modo: leerJson<{ Modo?: string }>(rutaAjustes, {}).Modo === 'tecnico' ? 'tecnico' : 'sencillo', ultima: leerJson<{ Ultima?: unknown }>(rutaAjustes, {}).Ultima ?? null, favoritos: leerJson<string[]>(rutaFavs, FAVORITAS_INICIALES), kit: raiz, zoom: leerJson<{ Zoom?: number }>(rutaAjustes, {}).Zoom ?? 1 } })
+  handle('estado', async () => { const c = await arranqueYAdmin(); return { instalada: estaInstalada(), hayInstalacion: hayInstalacion(), puedeInstalar: !dev, memoriaAuto: memoriaAutoActiva(), perfil: perfilActual(), preguntado: leerJson<{ PerfilPreguntado?: boolean }>(rutaAjustes, {}).PerfilPreguntado === true, arranque: c.arranque, admin: c.admin, ocultarPeligro: esPublico(), apoyo: mostrarApoyo(datos), antivirus: existsSync(exeAntivirus), limpieza: existsSync(exeLimpieza), tema: modoTema(), modo: leerJson<{ Modo?: string }>(rutaAjustes, {}).Modo === 'tecnico' ? 'tecnico' : 'sencillo', ultima: leerJson<{ Ultima?: unknown }>(rutaAjustes, {}).Ultima ?? null, favoritos: leerJson<string[]>(rutaFavs, FAVORITAS_INICIALES), kit: raiz, zoom: leerJson<{ Zoom?: number }>(rutaAjustes, {}).Zoom ?? 1 } })
   handle('ejecucionActual', () => (marcha ? { id: marcha.id, titulo: marcha.titulo, limite: marcha.limite, clase: marcha.clase, t0: marcha.t0, lineas: marcha.lineas.slice(-4000) } : null))
   handle('tema', (_e, t: unknown) => {
     const modo: ModoTema = t === 'claro' || t === 'sistema' ? t : 'oscuro'
@@ -983,7 +1076,7 @@ app.whenReady().then(() => {
   })
   handle('criaturaLeer', (_e, equipo: unknown) => { const r = rutaCriatura(equipo); try { return r && existsSync(r) ? readFileSync(r, 'utf8') : null } catch { return null } })
   // Modo sencillo (una sola pantalla de ayuda) o técnico (todo el kit): se recuerda entre usos.
-  handle('modo', (_e, m: string) => { escribirJson(rutaAjustes, { ...leerJson<Record<string, unknown>>(rutaAjustes, {}), Modo: m === 'tecnico' ? 'tecnico' : 'sencillo' }) })
+  handle('modo', (_e, m: string) => { escribirJson(rutaAjustes, { ...leerJson<Record<string, unknown>>(rutaAjustes, {}), Modo: m === 'tecnico' ? 'tecnico' : 'sencillo' }); montarBandeja() })   // el submenú «Técnico» depende del modo
   // Reinicio con 30 s de margen (Windows lo avisa en pantalla) y posibilidad de arrepentirse. Solo lo pide la interfaz tras confirmar.
   handle('guardarUltima', (_e, u: { titular?: unknown; hora?: unknown; enfoque?: unknown; actualizar?: unknown; antivirus?: unknown; cliente?: unknown }) => {
     const s = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '')
@@ -992,7 +1085,7 @@ app.whenReady().then(() => {
   })
   handle('reiniciar', () => new Promise<{ ok: boolean; mensaje: string }>((ok) => {
     if (marcha) return ok({ ok: false, mensaje: `Hay algo en marcha (${marcha.titulo}): reiniciar ahora lo cortaría. Espera a que termine o cancélalo.` })
-    const h = spawn(join(sys32, 'shutdown.exe'), ['/r', '/t', '30', '/c', 'Nitrit0 Kit reinicia el equipo para terminar los arreglos.'], { windowsHide: true, stdio: 'ignore' })
+    const h = spawn(join(sys32, 'shutdown.exe'), ['/r', '/t', '30', '/c', 'Nitrit0 Total Repair reinicia el equipo para terminar los arreglos.'], { windowsHide: true, stdio: 'ignore' })
     h.on('error', (e) => ok({ ok: false, mensaje: `No se pudo pedir el reinicio: ${e.message}` }))
     h.on('exit', (codigo) => {
       if (codigo !== 0) return ok({ ok: false, mensaje: `Windows no aceptó el reinicio (código ${codigo ?? '?'}).` })
@@ -1002,6 +1095,9 @@ app.whenReady().then(() => {
   }))
   handle('cancelarReinicio', () => { suelto(spawn(join(sys32, 'shutdown.exe'), ['/a'], { windowsHide: true, stdio: 'ignore' }), 'shutdown'); return { ok: true, mensaje: 'Reinicio cancelado.' } })
   handle('favoritos', (_e, lista: string[]) => { if (Array.isArray(lista)) escribirJson(rutaFavs, lista.filter((x) => typeof x === 'string')) })
+  handle('equipoNuevo', () => leerPasos())
+  handle('equipoNuevoSaltar', (_e, id: unknown) => { if (typeof id === 'string') guardarPaso(id, 'saltado'); return leerPasos() })
+  handle('equipoNuevoReiniciar', () => { guardarPaso(null, null); return leerPasos() })
   // El renderer solo manda un id; todo lo que se ejecuta sale del catálogo, nunca de lo que envíe la interfaz.
   handle('lanzar', (_e, id: string) => lanzarId(id))
   // Pruebas de teclado, ratón, pantalla, webcam y audio: se muestran DENTRO de la app. La interfaz solo manda un id; la ruta sale del catálogo y se comprueba su huella.
@@ -1009,7 +1105,7 @@ app.whenReady().then(() => {
   handle('pruebaSalir', () => { pruebasAbiertas = Math.max(0, pruebasAbiertas - 1) })
   // Cámara/micrófono: lo que Windows permite a las apps de escritorio (Configuración > Privacidad). La app no cambia ese ajuste: solo lo lee y abre la página de Windows donde la persona lo activa.
   handle('mediaEstado', (_e, tipo: unknown) => { try { return systemPreferences.getMediaAccessStatus(tipo === 'microphone' ? 'microphone' : 'camera') } catch { return 'unknown' } })
-  handle('donar', () => { if (esPublico()) void shell.openExternal('https://paypal.me/Nitritog') })   // dirección fija: la interfaz no puede pedir otra
+  handle('donar', () => { if (mostrarApoyo(datos)) abrirApoyo() })
   handle('ajustesPrivacidad', (_e, tipo: unknown) => { void shell.openExternal(tipo === 'microphone' ? 'ms-settings:privacy-microphone' : 'ms-settings:privacy-webcam') })
   handle('pruebaUrl', (_e, id: unknown) => {
     const e = typeof id === 'string' ? leerCatalogo().elementos.find((x) => x.id === id) : undefined

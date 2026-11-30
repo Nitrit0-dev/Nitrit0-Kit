@@ -3,17 +3,17 @@
 #  El .exe «portable» de electron-builder descomprime la app entera (~360 MB) en %TEMP% en cada arranque: en un equipo lento o con antivirus tarda
 #  minutos. El pack lleva la app descomprimida en una carpeta (App\Motor) y este lanzador de pocos KB: arranca al instante y mantiene el icono y la
 #  petición de administrador. Compila con el csc de .NET Framework 4 (viene con Windows).
-#  Uso:  Crear_Lanzador.ps1 -Salida <ruta .exe> -Destino 'App\Motor\Nitrit0 Kit.exe' -Titulo 'Nitrit0 Kit' [-SinAdmin] [-Argumentos '--clonar']
+#  Uso:  Crear_Lanzador.ps1 -Salida <ruta .exe> -Destino 'App\Motor\Nitrit0 Kit.exe' -Titulo 'Nitrit0 Total Repair' [-SinAdmin] [-Argumentos '--clonar']
 #  (-SinAdmin: manifiesto normal, solo para probar sin que salga el aviso de permisos)
 # =====================================================================
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Salida, [Parameter(Mandatory)][string]$Destino, [Parameter(Mandatory)][string]$Titulo, [switch]$SinAdmin, [string]$Argumentos = '')
+param([Parameter(Mandatory)][string]$Salida, [Parameter(Mandatory)][string]$Destino, [Parameter(Mandatory)][string]$Titulo, [switch]$SinAdmin, [string]$Argumentos = '', [string]$Icono = 'icono.ico')
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path -Parent $PSScriptRoot
 $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $csc)) { throw "No se encuentra el compilador de .NET Framework: $csc" }
 $fuente = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Recursos\Lanzador_motor.cs') -Raw -Encoding UTF8
-$ico = Join-Path $raiz 'App\build\icono.ico'
+$ico = Join-Path $raiz "App\build\$Icono"
 $nivel = if ($SinAdmin) { 'asInvoker' } else { 'requireAdministrator' }
 $manifiesto = @"
 <?xml version="1.0" encoding="utf-8"?>

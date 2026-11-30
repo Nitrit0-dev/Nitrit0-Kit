@@ -35,7 +35,7 @@ export function Tarjeta({ titulo, datos, children }: { titulo: string; datos?: [
 }
 
 /** Etiqueta corta de riesgo o estado (Recomendado, Reversible, Avanzado). Siempre con texto, nunca solo color. */
-export function Sello({ tipo, children, ayuda }: { tipo: 'ok' | 'acento' | 'aviso' | 'error'; children: ReactNode; ayuda?: string }) {
+export function Sello({ tipo, children, ayuda }: { tipo: 'ok' | 'acento' | 'aviso' | 'error' | 'gris'; children: ReactNode; ayuda?: string }) {
   return <span className={`sello ${tipo}`} title={ayuda}>{children}</span>
 }
 
@@ -108,6 +108,13 @@ export function AyudaDialogo({ abierto, tecnico, alCerrar }: { abierto: boolean;
     if (abierto && !d.open) d.showModal()
     if (!abierto && d.open) d.close()
   }, [abierto])
+  const NO_HACEMOS: [string, string][] = [
+    ['Apagar Defender, el cortafuegos o Windows Update', 'Dejan el equipo sin protección y no dan un rendimiento que se pueda demostrar'],
+    ['Prometer más fotogramas o «acelerar» el registro', 'Se mide antes y después; lo que no se nota no se vende'],
+    ['Tocar ajustes de red del registro para bajar el ping', 'No hay beneficio comprobable y pueden causar cortes'],
+    ['Quitar el archivo de paginación', 'Puede cerrar programas y juegos sin avisar'],
+    ['Borrar tus documentos, fotos o descargas', 'El kit los señala si ocupan mucho, pero decides tú']
+  ]
   const preguntas: [string, string][] = [
     ['¿Se borrará algo mío?', 'No. Solo se borran archivos temporales (restos que dejan los programas). Tus fotos, documentos y descargas no se tocan.'],
     ['¿Puedo parar?', 'Sí, en cualquier momento con «Parar». Lo que ya se haya cambiado queda anotado y se puede deshacer con «Deshacer los últimos cambios».'],
@@ -119,7 +126,8 @@ export function AyudaDialogo({ abierto, tecnico, alCerrar }: { abierto: boolean;
     <dialog ref={ref} className="ancho" onCancel={(e) => { e.preventDefault(); alCerrar() }} aria-labelledby="ayuda-titulo">
       <h2 id="ayuda-titulo">Ayuda</h2>
       {preguntas.map(([p, r]) => <details className="mas" key={p}><summary>{p}</summary><p>{r}</p></details>)}
-      {tecnico && <details className="mas"><summary>Atajos del teclado</summary><p>Ctrl+1 a Ctrl+4: Inicio, Estado, Diagnóstico y Herramientas. Ctrl+F: buscar en el kit. F1: esta ayuda.</p></details>}
+      {tecnico && <details className="mas"><summary>Atajos del teclado</summary><p>Ctrl+1: Inicio. Ctrl+2: Revisar. Ctrl+3: Diagnóstico. Ctrl+4: Herramientas. Ctrl+F: buscar en el kit. F1: esta ayuda.</p></details>}
+      <details className="mas"><summary>¿Qué es lo que no hacemos, y por qué?</summary><ul>{NO_HACEMOS.map(([q, por]) => <li key={q}><b>{q}.</b> {por}</li>)}</ul></details>
       <div className="pie-dialogo"><button className="boton principal-b" autoFocus onClick={alCerrar}>Cerrar</button></div>
     </dialog>
   )

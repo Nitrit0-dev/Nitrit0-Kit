@@ -2,7 +2,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 
 const api = {
   motor: (op: 'Analizar' | 'Limpiar' | 'InicioListar' | 'InicioCambiar' | 'ProgramasListar' | 'DesinstalarFondo' | 'RegistroAnalizar' | 'RegistroLimpiar', params: { ids?: string[]; tipo?: string; id?: string; activar?: boolean; nombres?: string[]; modo?: 'Auto' | 'Manual' } = {}): Promise<{ ok: boolean; mensaje: string; codigo: number | null }> => ipcRenderer.invoke('motor', op, params),
-  estado: (): Promise<{ tema: 'oscuro' | 'claro' | 'sistema'; kit: string; publico: boolean }> => ipcRenderer.invoke('estado'),
+  estado: (): Promise<{ tema: 'oscuro' | 'claro' | 'sistema'; kit: string; publico: boolean; apoyo: boolean }> => ipcRenderer.invoke('estado'),
+  donar: (): Promise<void> => ipcRenderer.invoke('donar'),
   cerrar: () => ipcRenderer.invoke('cerrar'),
   cancelarAnalisis: (): Promise<boolean> => ipcRenderer.invoke('cancelarAnalisis'),
   alEvento: (cb: (v: Record<string, unknown> & { op: string; evento: string }) => void) => {

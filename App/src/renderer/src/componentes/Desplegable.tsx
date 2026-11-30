@@ -39,7 +39,7 @@ export default function Desplegable({ etiqueta, valor, opciones, alElegir, desha
 
   return (
     <div className={`desplegable${lateral ? ' en-menu' : ''}`} ref={caja} onKeyDown={tecla}>
-      <button ref={boton} type="button" disabled={deshabilitado} aria-haspopup="listbox" aria-expanded={abierto} aria-label={`${etiqueta}: ${actual?.t ?? 'otro valor'}`} onClick={() => (abierto ? setAbierto(false) : abrir())}>
+      <button ref={boton} type="button" disabled={deshabilitado} aria-haspopup="listbox" aria-expanded={abierto} title={textoBoton} aria-label={`${etiqueta}: ${actual?.t ?? 'otro valor'}`} onClick={() => (abierto ? setAbierto(false) : abrir())}>
         {icono}<span>{textoBoton ?? actual?.t ?? 'Otro valor'}</span><ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
       {abierto && (

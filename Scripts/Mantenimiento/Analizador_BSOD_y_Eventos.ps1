@@ -127,6 +127,36 @@ foreach ($a in $RawApps) {
     }
 }
 
+# Códigos de pantallazo más comunes y por dónde empezar. Windows anota el código en el suceso 1001 (primera propiedad), sin depender del idioma.
+$CodigosBsod = @{
+    0x0A = 'IRQL_NOT_LESS_OR_EQUAL|un driver defectuoso o la memoria RAM'; 0x19 = 'BAD_POOL_HEADER|un driver o la memoria RAM'; 0x1A = 'MEMORY_MANAGEMENT|la memoria RAM o un driver'
+    0x1E = 'KMODE_EXCEPTION_NOT_HANDLED|un driver'; 0x24 = 'NTFS_FILE_SYSTEM|el disco o su sistema de archivos'; 0x3B = 'SYSTEM_SERVICE_EXCEPTION|un driver, el antivirus o archivos de sistema dañados'
+    0x50 = 'PAGE_FAULT_IN_NONPAGED_AREA|la memoria RAM, un driver o el antivirus'; 0x7A = 'KERNEL_DATA_INPAGE_ERROR|el disco o su cable'; 0x7E = 'SYSTEM_THREAD_EXCEPTION_NOT_HANDLED|un driver, a menudo recién actualizado'
+    0x7F = 'UNEXPECTED_KERNEL_MODE_TRAP|hardware: RAM, temperatura u overclock'; 0x9F = 'DRIVER_POWER_STATE_FAILURE|un driver al suspender o reanudar'; 0xBE = 'ATTEMPTED_WRITE_TO_READONLY_MEMORY|un driver'
+    0xC2 = 'BAD_POOL_CALLER|un driver'; 0xD1 = 'DRIVER_IRQL_NOT_LESS_OR_EQUAL|un driver, muchas veces el de red'; 0xEF = 'CRITICAL_PROCESS_DIED|archivos de sistema dañados o el disco'
+    0xF4 = 'CRITICAL_OBJECT_TERMINATION|el disco o su conexión'; 0x101 = 'CLOCK_WATCHDOG_TIMEOUT|el procesador, la BIOS o un overclock'; 0x116 = 'VIDEO_TDR_FAILURE|la gráfica, su driver o su temperatura'
+    0x119 = 'VIDEO_SCHEDULER_INTERNAL_ERROR|la gráfica o su driver'; 0x124 = 'WHEA_UNCORRECTABLE_ERROR|hardware: procesador, RAM, temperatura o fuente'; 0x133 = 'DPC_WATCHDOG_VIOLATION|un driver o el firmware del SSD'
+    0x139 = 'KERNEL_SECURITY_CHECK_FAILURE|un driver o la memoria RAM'; 0x154 = 'UNEXPECTED_STORE_EXCEPTION|el disco'
+}
+$Pantallazos = @(foreach ($ev in @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting'; Id = 1001; StartTime = (Get-Date).AddDays(-90) } -MaxEvents 100 -ErrorAction SilentlyContinue)) {
+    if ([string]$ev.Properties[0].Value -match '^\s*0x([0-9a-fA-F]+)') { [pscustomobject]@{ Codigo = ([Convert]::ToInt64($Matches[1], 16) -band 0x0FFFFFFF); Fecha = $ev.TimeCreated } }
+})
+$ResumenBsod = @($Pantallazos | Group-Object Codigo | Sort-Object Count -Descending | ForEach-Object {
+    $c = [int]$_.Name; $d = if ($CodigosBsod.ContainsKey($c)) { $CodigosBsod[$c] -split '\|' } else { @('Código poco común', 'los drivers recientes (consulta el código en la documentación de Microsoft)') }
+    [pscustomobject]@{ Hex = ('0x{0:X}' -f $c); Nombre = $d[0]; Causa = $d[1]; Veces = $_.Count; Ultima = ($_.Group | Sort-Object Fecha -Descending | Select-Object -First 1).Fecha }
+})
+if ($ResumenBsod.Count) {
+    Write-Host "  Pantallazos de los últimos 90 días:" -ForegroundColor Yellow
+    foreach ($b in $ResumenBsod) { Write-Host ("    {0} {1} x{2} (último {3}): mira primero {4}" -f $b.Hex, $b.Nombre, $b.Veces, $b.Ultima.ToString('dd/MM/yyyy'), $b.Causa) }
+}
+$FilasCodigos = if ($ResumenBsod.Count) { ($ResumenBsod | ForEach-Object { "<tr><td><b>$($_.Hex)</b><br>$(Esc $_.Nombre)</td><td>$($_.Veces)</td><td>$($_.Ultima.ToString('dd/MM/yyyy HH:mm'))</td><td>$(Esc $_.Causa)</td></tr>" }) -join "`n" }
+    else { "<tr><td colspan='4' style='text-align:center;color:#10b981;'>Windows no tiene anotado ningún pantallazo en los últimos 90 días.</td></tr>" }
+# Programas que más se cierran o se cuelgan (primera propiedad del suceso: el nombre del programa)
+$Reinciden = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = @(1000, 1002); StartTime = (Get-Date).AddDays(-15) } -MaxEvents 500 -ErrorAction SilentlyContinue |
+    Where-Object { $_.ProviderName -in 'Application Error', 'Application Hang' } | Group-Object { [string]$_.Properties[0].Value } | Where-Object { $_.Count -ge 2 } | Sort-Object Count -Descending | Select-Object -First 8)
+if ($Reinciden.Count) { Write-Host "  Programas que se repiten (15 días):" -ForegroundColor Yellow; foreach ($r in $Reinciden) { Write-Host "    $($r.Name): $($r.Count) veces" } }
+$FilasReinciden = if ($Reinciden.Count) { ($Reinciden | ForEach-Object { "<tr><td><b>$(Esc $_.Name)</b></td><td>$($_.Count)</td></tr>" }) -join "`n" } else { "<tr><td colspan='2' style='color:#64748b;'>Ningún programa se ha cerrado dos veces o más.</td></tr>" }
+
 # 5. Generar Informe HTML
 Write-Host "[5/5] Generando informe forense en $OutHtml ..." -ForegroundColor Green
 
@@ -205,6 +235,22 @@ $HtmlContent = @"
 </header>
 <div class="container">
   <div class="veredicto">$VeredictoTexto</div>
+
+  <div class="card">
+    <h2>Qué dicen los pantallazos (últimos 90 días)</h2>
+    <table>
+      <thead><tr><th>Código</th><th>Veces</th><th>Último</th><th>Por dónde empezar</th></tr></thead>
+      <tbody>$FilasCodigos</tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Programas que se repiten cerrándose (15 días)</h2>
+    <table>
+      <thead><tr><th>Programa</th><th>Veces</th></tr></thead>
+      <tbody>$FilasReinciden</tbody>
+    </table>
+  </div>
 
   <div class="card">
     <h2>1. Volcados de Memoria (Pantallazos Azules / Minidumps) y Drivers Causantes</h2>

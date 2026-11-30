@@ -1,7 +1,7 @@
 ﻿# =====================================================================
 #  Deshacer_Cambios.ps1 - Devuelve el sistema a como estaba antes de un script de Nitrit0
 #  Lee Datos\Respaldo\Cambios\<sesión>\cambios.json (lo escriben los scripts que cambian ajustes) y revierte,
-#  en orden inverso: valores de registro, servicios, DNS, arranque (BCD), archivo de paginación y nombre del equipo.
+#  en orden inverso: valores de registro, servicios, DNS, arranque (BCD), archivo de paginación, plan de energía y nombre del equipo.
 #  Si algún paso falla, la sesión NO se da por deshecha: queda solo con lo que falta (copia del original en cambios.json.bak-*) y se puede reintentar.
 #  Un tipo de cambio que esta versión no conoce cuenta como fallo (no se da por bueno en silencio).
 #  Parámetros: -Auto (la sesión más reciente) -Id <sesión>
@@ -73,7 +73,7 @@ foreach ($c in $cambios) {
                 $nombre = if ($c.Nombre -eq '(default)') { '' } else { $c.Nombre }
                 if ($c.ValorExistia) { New-Item -Path ([Management.Automation.WildcardPattern]::Escape([string]$c.Ruta)) -Force -ErrorAction SilentlyContinue | Out-Null; Set-ItemProperty -LiteralPath $c.Ruta -Name $c.Nombre -Value (Convertir-Valor $c.Previo $c.TipoPrevio) -Type $(if ($c.TipoPrevio -eq 'ExpandString') { 'ExpandString' } else { $c.TipoPrevio }) -Force -ErrorAction Stop }
                 else {
-                    if (Test-Path -LiteralPath $c.Ruta) { if ($nombre -eq '') { Set-ItemProperty -LiteralPath $c.Ruta -Name '(default)' -Value '' -ErrorAction SilentlyContinue } else { Remove-ItemProperty -LiteralPath $c.Ruta -Name $c.Nombre -ErrorAction Stop } }
+                    if (Test-Path -LiteralPath $c.Ruta) { if ($nombre -eq '') { Set-ItemProperty -LiteralPath $c.Ruta -Name '(default)' -Value '' -ErrorAction SilentlyContinue } elseif ((Get-Item -LiteralPath $c.Ruta).GetValueNames() -contains $c.Nombre) { Remove-ItemProperty -LiteralPath $c.Ruta -Name $c.Nombre -ErrorAction Stop } }   # si Windows rechazó la escritura no hay nada que quitar
                     if (-not $c.ClaveExistia -and (Test-Path -LiteralPath $c.Ruta)) { $it = Get-Item -LiteralPath $c.Ruta; if (-not $it.SubKeyCount -and -not ($it.GetValueNames() | Where-Object { $_ })) { Remove-Item -LiteralPath $c.Ruta -Force -ErrorAction SilentlyContinue } }
                     if ($c.PadreExistia -eq $false) { $pd = Split-Path $c.Ruta -Parent; if (Test-Path -LiteralPath $pd) { $ip = Get-Item -LiteralPath $pd; if (-not $ip.SubKeyCount -and -not ($ip.GetValueNames() | Where-Object { $_ })) { Remove-Item -LiteralPath $pd -Force -ErrorAction SilentlyContinue } } }
                 }
@@ -113,6 +113,11 @@ foreach ($c in $cambios) {
                     if ($cs.AutomaticManagedPagefile) { $cs.AutomaticManagedPagefile = $false; Set-CimInstance -InputObject $cs | Out-Null }   # con la administración automática activa, Windows ignora los tamaños manuales
                     foreach ($p in @($c.Configuracion)) { $s = Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq $p.Nombre }; if ($s) { $s.InitialSize = [int]$p.Inicial; $s.MaximumSize = [int]$p.Maximo; Set-CimInstance -InputObject $s | Out-Null } else { New-CimInstance -ClassName Win32_PageFileSetting -Property @{ Name = $p.Nombre; InitialSize = [int]$p.Inicial; MaximumSize = [int]$p.Maximo } | Out-Null } } }
                 $reinicio = $true; Write-Output "    $($E.OK) Archivo de paginación restaurado$(if ($c.Automatico) { ' (administración automática)' }) (hace falta reiniciar)."
+            }
+            'PlanActivo' { & powercfg.exe /setactive $c.Previo | Out-Null; if ($LASTEXITCODE -ne 0) { throw "powercfg /setactive código $LASTEXITCODE" }; Write-Output "    $($E.OK) Plan de energía anterior" }
+            'PlanValor' {
+                & powercfg.exe /setacvalueindex $c.Plan $c.Subgrupo $c.Ajuste $c.Previo | Out-Null; if ($LASTEXITCODE -ne 0) { throw "powercfg /setacvalueindex código $LASTEXITCODE" }
+                & powercfg.exe /setactive (Get-PlanActivo) | Out-Null; Write-Output "    $($E.OK) Ajuste del plan de energía"
             }
             'NombrePC' { Rename-Computer -NewName $c.Previo -Force -ErrorAction Stop; $reinicio = $true; Write-Output "    $($E.OK) Nombre del equipo: $($c.Previo) (hace falta reiniciar)." }
             'Info' { Write-Output "    $($E.Info) Sin reversión automática: $($c.Ruta) $($c.Nombre)" }

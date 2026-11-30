@@ -4,7 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 [assembly: AssemblyTitle("Lanzador Nitrit0")]
-[assembly: AssemblyProduct("Nitrit0 Kit")]
+[assembly: AssemblyProduct("Nitrit0 Total Repair")]
 [assembly: AssemblyVersion("3.0.0.0")]
 static class Lanzador {
     [STAThread]

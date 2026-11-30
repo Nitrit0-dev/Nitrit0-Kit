@@ -5,7 +5,7 @@ title Nitrit0 - Desactivar el Control Inteligente de Aplicaciones
 rem =====================================================================
 rem  Desactivar_SmartAppControl.bat - Apaga Smart App Control (Control Inteligente de Aplicaciones) de ESTE equipo.
 rem  Solo para tu equipo personal: viene en el pack personal, nunca en el público ni se usa en equipos de clientes.
-rem  Windows lo bloquea con programas sin firmar (como Nitrit0.exe). Una vez apagado NO se puede volver a encender sin reinstalar Windows.
+rem  Windows lo bloquea con programas sin firmar (como Nitrit0_Total_Repair.exe). Una vez apagado NO se puede volver a encender sin reinstalar Windows.
 rem  Uso: clic derecho > Ejecutar como administrador.   Con /simular solo mira el estado y no cambia nada.
 rem  Salida: 0 bien (o ya estaba apagado) - 1 error - 2 cancelado
 rem =====================================================================

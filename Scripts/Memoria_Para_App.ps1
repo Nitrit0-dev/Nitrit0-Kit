@@ -26,7 +26,7 @@ try {
     $antes = & $libreMb
     $delante = [uint32]0; [void][Nit.Mem]::GetWindowThreadProcessId([Nit.Mem]::GetForegroundWindow(), [ref]$delante)
     # Procesos que nunca se tocan: el de Windows, seguridad, audio, escritorio y esta misma app
-    $salvo = 'Idle', 'System', 'Registry', 'smss', 'csrss', 'wininit', 'winlogon', 'services', 'lsass', 'svchost', 'dwm', 'audiodg', 'fontdrvhost', 'MsMpEng', 'NisSrv', 'SecurityHealthService', 'MemCompression', 'Nitrit0', 'Nitrit0 Kit', 'explorer', 'sihost', 'taskhostw', 'ctfmon', 'SearchHost', 'StartMenuExperienceHost', 'ShellExperienceHost', 'nvcontainer', 'NVDisplay.Container', 'AMDRSServ', 'vmwp', 'vmmem', 'EasyAntiCheat', 'EasyAntiCheat_EOS', 'BEService', 'vgc'
+    $salvo = 'Idle', 'System', 'Registry', 'smss', 'csrss', 'wininit', 'winlogon', 'services', 'lsass', 'svchost', 'dwm', 'audiodg', 'fontdrvhost', 'MsMpEng', 'NisSrv', 'SecurityHealthService', 'MemCompression', 'Nitrit0', 'Nitrit0 Total Repair', 'explorer', 'sihost', 'taskhostw', 'ctfmon', 'SearchHost', 'StartMenuExperienceHost', 'ShellExperienceHost', 'nvcontainer', 'NVDisplay.Container', 'AMDRSServ', 'vmwp', 'vmmem', 'EasyAntiCheat', 'EasyAntiCheat_EOS', 'BEService', 'vgc'
     $n = 0
     foreach ($p in Get-Process) {
         if ($p.Id -eq $PID -or $p.Id -eq $delante -or $salvo -contains $p.ProcessName -or $p.WorkingSet64 -lt 20MB) { continue }   # los de menos de 20 MB no compensan el coste de recargarlos

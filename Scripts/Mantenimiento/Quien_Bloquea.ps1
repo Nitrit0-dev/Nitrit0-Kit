@@ -85,14 +85,14 @@ Write-Log "Quien_Bloquea: $($lista.Count) programas en $($item.FullName): $(($li
 if ($SoloAnalizar) { Exit-Kit 'Ok' }
 
 # ---------------------------------------------------------------- 3) Cerrar (con confirmación)
-$protegidos = 'explorer', 'System', 'Idle', 'csrss', 'wininit', 'winlogon', 'services', 'lsass', 'svchost', 'dwm', 'smss', 'MsMpEng', 'fontdrvhost', 'Nitrit0', 'Nitrit0 Kit', 'powershell', 'conhost'
+$protegidos = 'explorer', 'System', 'Idle', 'csrss', 'wininit', 'winlogon', 'services', 'lsass', 'svchost', 'dwm', 'smss', 'MsMpEng', 'fontdrvhost', 'Nitrit0', 'Nitrit0 Total Repair', 'powershell', 'conhost'
 # El Administrador de reinicio da nombres amigables («Desktop Window Manager»): se compara también el nombre real del proceso por su PID
 function Test-Protegido($x) { $n = try { (Get-Process -Id $x.Pid -ErrorAction Stop).ProcessName } catch { '' }; ($x.Programa -in $protegidos) -or ($n -in $protegidos) -or ($x.Pid -le 4) -or ($x.Pid -eq $PID) }
 $cerrables = @($lista | Where-Object { -not (Test-Protegido $_) })
 $aparte = @($lista | Where-Object { $_.Pid -ne $PID -and (Test-Protegido $_) })
 if ($aparte.Count) { Write-Output "  $($E.Info) De la lista, $(($aparte | ForEach-Object { $_.Programa }) -join ', ') son de Windows o de esta herramienta y no se cierran desde aquí (el Explorador: cierra sus ventanas)." }
 if (-not $cerrables.Count) { Exit-Kit 'Ok' }
-if (Confirm-Accion ("Programas que tienen esto en uso:`n`n" + (($cerrables | ForEach-Object { "  · $($_.Programa)" }) -join "`n") + "`n`n¿Los cierro? Si tienen algo sin guardar, se perderá.") 'Nitrit0 Kit' -Siempre) {
+if (Confirm-Accion ("Programas que tienen esto en uso:`n`n" + (($cerrables | ForEach-Object { "  · $($_.Programa)" }) -join "`n") + "`n`n¿Los cierro? Si tienen algo sin guardar, se perderá.") 'Nitrit0 Total Repair' -Siempre) {
     foreach ($x in $cerrables) { try { Stop-Process -Id $x.Pid -Force -ErrorAction Stop; Write-Output "  $($E.OK) Cerrado: $($x.Programa)"; Write-Log "Quien_Bloquea: cerrado $($x.Programa) ($($x.Pid))" } catch { Write-Output "  $($E.Aviso) No se pudo cerrar $($x.Programa): $($_.Exception.Message)" } }
     Write-Output "  $($E.Info) Ya puedes borrar o expulsar. Si sigue en uso, ejecuta esta herramienta otra vez."
 } else { Write-Output "  $($E.Info) No se ha cerrado nada." }

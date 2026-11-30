@@ -135,7 +135,7 @@ function Show-Categorias($items) {
 $elegidos = @(Show-Categorias $cat)
 if (-not $elegidos.Count) { Exit-Kit 'Cancelado' 'No se limpia nada.' }
 foreach ($d in @($elegidos | Where-Object { $_.Id -in 'windowsold', 'eventos', 'perfiles' })) {
-    if (-not (Confirm-Accion "«$($d.Nombre)»`n`n$($d.Aviso)`n`n¿Seguro que quieres quitarlo?" 'Nitrit0 Kit' -Siempre)) { $elegidos = @($elegidos | Where-Object { $_.Id -ne $d.Id }); Write-Output "  $($E.Info) Se deja «$($d.Nombre)»." }
+    if (-not (Confirm-Accion "«$($d.Nombre)»`n`n$($d.Aviso)`n`n¿Seguro que quieres quitarlo?" 'Nitrit0 Total Repair' -Siempre)) { $elegidos = @($elegidos | Where-Object { $_.Id -ne $d.Id }); Write-Output "  $($E.Info) Se deja «$($d.Nombre)»." }
 }
 if (-not $elegidos.Count) { Exit-Kit 'Cancelado' 'No se limpia nada.' }
 

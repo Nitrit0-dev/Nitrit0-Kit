@@ -25,7 +25,6 @@ comprueba su firma y su huella, y copia su carpeta dentro de `Apps\`. Las que fa
 | Sophos Virus Removal Tool | Segundo motor antimalware independiente. Se instala en el equipo al abrirlo: desinstálalo al terminar si es de un cliente. | Malware |
 | Trellix Stinger | Escáner ligero de amenazas muy extendidas (antes McAfee Stinger), sin instalación. | Malware |
 | MemTest64 | Comprobación rápida de errores de direccionamiento y estabilidad en memoria RAM. | Memoria |
-| MemTest86 (USB) | Crea un pendrive autoarrancable con MemTest86 (borra el USB) para diagnóstico fuera de Windows. | Memoria |
 | TestMem5 | Prueba intensiva de estabilidad de memoria RAM. Ciérrala cuando complete el ciclo. | Memoria |
 | CRU | Custom Resolution Utility: edita resoluciones EDID y tasas de refresco del monitor. | Pantalla |
 | Monitor Test | Patrones de prueba ligeros para detectar fugas de luz (bleeding) y píxeles atascados. | Pantalla |

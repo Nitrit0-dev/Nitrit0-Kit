@@ -16,17 +16,6 @@ try {
     if ($motivo) { Salir @{ ok = $false; mensaje = "Este script $motivo." }; exit 1 }
 } catch { Salir @{ ok = $false; mensaje = "No se pudo preparar el kit: $($_.Exception.Message)" }; exit 1 }
 
-# Si la app está elevada con OTRA cuenta de administrador (el usuario estándar al que un familiar le escribe la contraseña en el aviso de permisos), HKCU es el de esa
-# cuenta y no el de la persona que tiene el escritorio: se avisa y no se cambia nada. En una sesión de escritorio remoto no se comprueba (el usuario de la consola puede ser otro).
-function Get-OtraCuenta {
-    try {
-        if ($env:SESSIONNAME -like 'RDP*') { return @{ otra = $false } }
-        $sesion = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).UserName   # quien tiene la sesión interactiva (DOMINIO\usuario); vacío si nadie
-        $yo = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-        if ($sesion -and ($sesion -ine $yo)) { return @{ otra = $true; proceso = $yo; sesion = $sesion } }
-    } catch { }
-    @{ otra = $false }
-}
 # Una sola sesión de «Deshacer cambios» por tanda de ajustes: se sigue la de los últimos 30 minutos en vez de crear una carpeta por cada interruptor
 function Start-SesionAjustes {
     $base = if ((Test-ModoPublico) -or -not (Test-KitDisponible)) { Join-Path $Global:NitKit.Cache 'Cambios' } else { Join-Path (Join-Path $Global:NitKit.Datos 'Respaldo') 'Cambios' }

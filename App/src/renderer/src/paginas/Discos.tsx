@@ -16,6 +16,11 @@ export function valorar(d: DiscoFicha): { tono: Tono; texto: string; motivos: st
   return m.length ? { tono: 'aviso', texto: 'Atención', motivos: m } : { tono: 'ok', texto: 'Bueno', motivos: [] }
 }
 
+/** Dato con su punto de color; el umbral es el mismo que usa valorar(). La etiqueta sirve a quien no distingue el color. */
+const medida = (v: number, unidad: string, limite: number) => (
+  <span className="num"><span className={`punto ${v >= limite ? 'aviso' : ''}`} role="img" aria-label={v >= limite ? 'Atención' : 'Correcto'} />{v} {unidad}</span>
+)
+
 export default function Discos({ admin }: { admin?: boolean }) {
   const [lista, setLista] = useState<DiscoFicha[] | null>(null)
   const [fallo, setFallo] = useState('')
@@ -53,9 +58,9 @@ export default function Discos({ admin }: { admin?: boolean }) {
               ['Estado', <span key="e"><Sello tipo={val[i].tono === 'ok' ? 'ok' : val[i].tono === 'aviso' ? 'aviso' : 'error'}>{val[i].texto}</Sello></span>],
               ['Tipo', `${TIPO[d.tipo] ?? (d.tipo || 'Sin dato')} · ${d.bus || 'bus desconocido'} · ${num(d.gb, 0)} GB`],
               ['Unidades', d.letras.length ? d.letras.map((l) => `${l}:`).join(' ') : 'Sin letra'],
-              ['Temperatura', d.temperatura !== null && <span className="num" key="t">{d.temperatura} °C</span>],
+              ['Temperatura', d.temperatura !== null && medida(d.temperatura, '°C', 70)],
               ['Horas encendido', d.horas !== null && <span className="num" key="h">{num(d.horas, 0)} h ({num(d.horas / 24, 0)} días)</span>],
-              ['Desgaste', d.desgaste !== null && <span className="num" key="d">{d.desgaste} %</span>],
+              ['Desgaste', d.desgaste !== null && medida(d.desgaste, '%', 80)],
               ['Errores lect./escr.', d.erroresLectura !== null && <span className="num" key="er">{d.erroresLectura} / {d.erroresEscritura ?? 0}</span>],
               ['Firmware', d.firmware && <span className="num" key="f">{d.firmware}</span>]
             ]}>

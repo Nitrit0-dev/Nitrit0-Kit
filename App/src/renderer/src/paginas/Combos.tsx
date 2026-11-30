@@ -53,7 +53,7 @@ export default function Combos({ ocupado, alEjecutar, alPedir }: { ocupado: bool
       <div className="barra-accion">
         <span>{orden.length === 0 ? 'Elige un paquete o marca algún paso.' : `${orden.length} ${orden.length === 1 ? 'paso' : 'pasos'} · unos ${minutos(orden)} min`}</span>
         <button className="boton" disabled={orden.length === 0} onClick={() => setElegidos([])}>Quitar selección</button>
-        <button className="boton principal-b" disabled={orden.length === 0 || ocupado} onClick={() => { const ir = () => alEjecutar(orden); if (minutos(orden) >= 30) alPedir({ titulo: 'Combo largo', texto: `Esto puede tardar unos ${minutos(orden)} minutos. Puedes dejar el ordenador trabajando. ¿Empezamos?`, ok: 'Sí, empezar', no: 'Ahora no', alAceptar: ir }); else ir() }}>{orden.length === 1 ? 'Hacerlo' : `Hacer los ${orden.length} pasos`}</button>
+        <button className="boton principal-b" disabled={orden.length === 0 || ocupado} onClick={() => { const ir = () => alEjecutar(orden); if (minutos(orden) >= 30) alPedir({ titulo: 'Combo largo', texto: `Esto puede tardar unos ${minutos(orden)} minutos. Puedes dejar el ordenador trabajando. ¿Empezamos?`, ok: 'Sí, empezar', no: 'Ahora no', alAceptar: ir }); else ir() }}>{orden.length === 0 ? 'Hacer los pasos' : orden.length === 1 ? 'Hacerlo' : `Hacer los ${orden.length} pasos`}</button>
       </div>
       {orden.length > 0 && <p className="nota-opcion">Si algún paso cambia el sistema, antes se crea un punto de restauración. {ocupado ? 'Hay otra cosa en marcha: espera a que termine.' : ''}</p>}
     </div>

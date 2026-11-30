@@ -1,7 +1,7 @@
 ﻿# =====================================================================
-#  Limpieza_Motor.ps1 - Motor de datos de «Nitrit0 Limpieza» (limpiador y programas de inicio)
+#  Limpieza_Motor.ps1 - Motor de datos de «Nitrit0 Sweep» (limpiador y programas de inicio)
 #  Lo llama la interfaz: cada acción escribe UNA línea JSON por evento en la salida (sin texto para personas).
-#    Analizar     -> {evento:'categoria', id, grupo, nombre, ayuda, marcada, riesgo, bytes, archivos, admin}  y  {evento:'fin', bytes}
+#    Analizar [-Ids] -> {evento:'categoria', id, grupo, nombre, ayuda, marcada, riesgo, bytes, archivos, admin}  y  {evento:'fin', bytes}
 #    Limpiar -Ids -> {evento:'inicio'|'categoria'|'error'|'fin', ...}   (solo borra las categorías pedidas)
 #    InicioListar -> {evento:'inicio', tipo, id, nombre, ambito, orden, activo}
 #    InicioCambiar -Tipo -Id -Activar -> {evento:'fin', ok}   (interruptor reversible, no borra nada)
@@ -46,8 +46,8 @@ $unidad = $env:SystemDrive.TrimEnd(':')
 
 # Id, grupo, nombre, ayuda, marcada por defecto, riesgo (bajo/medio), días mínimos, requiere administrador, procesos a cerrar, rutas
 $cats = @(
-    @{ Id = 'temp-usuario'; Grupo = 'Windows'; Nombre = 'Archivos temporales del usuario'; Ayuda = 'Restos que dejan los programas al trabajar. Se regeneran solos.'; On = $true; Riesgo = 'bajo'; Dias = 0; Admin = $false; Cierra = @(); Rutas = @("$env:LOCALAPPDATA\Temp\*", "$env:LOCALAPPDATA\CrashDumps\*") }
-    @{ Id = 'temp-windows'; Grupo = 'Windows'; Nombre = 'Archivos temporales de Windows'; Ayuda = 'Carpeta Temp del sistema.'; On = $true; Riesgo = 'bajo'; Dias = 0; Admin = $true; Cierra = @(); Rutas = @("$env:SystemRoot\Temp\*") }
+    @{ Id = 'temp-usuario'; Grupo = 'Windows'; Nombre = 'Archivos temporales del usuario'; Ayuda = 'Restos que dejan los programas al trabajar, de hace más de un día: lo recién creado puede estar en uso.'; On = $true; Riesgo = 'bajo'; Dias = 1; Admin = $false; Cierra = @(); Rutas = @("$env:LOCALAPPDATA\Temp\*", "$env:LOCALAPPDATA\CrashDumps\*") }
+    @{ Id = 'temp-windows'; Grupo = 'Windows'; Nombre = 'Archivos temporales de Windows'; Ayuda = 'Carpeta Temp del sistema: archivos de hace más de un día.'; On = $true; Riesgo = 'bajo'; Dias = 1; Admin = $true; Cierra = @(); Rutas = @("$env:SystemRoot\Temp\*") }
     @{ Id = 'temp-raiz'; Grupo = 'Windows'; Nombre = 'Carpeta C:\TEMP (si existe)'; Ayuda = 'No es una carpeta de Windows: la crean a mano usuarios o programas de gestión para trabajo temporal. Míralo con el cliente antes de borrarla.'; On = $false; Riesgo = 'medio'; Dias = 0; Admin = $true; Cierra = @(); Rutas = @("$env:SystemDrive\TEMP\*") }
     @{ Id = 'miniaturas'; Grupo = 'Windows'; Nombre = 'Caché de miniaturas'; Ayuda = 'Vistas previas del Explorador. Se vuelven a crear al abrir las carpetas.'; On = $true; Riesgo = 'bajo'; Dias = 0; Admin = $false; Cierra = @(); Rutas = @("$env:LOCALAPPDATA\Microsoft\Windows\Explorer\thumbcache_*.db", "$env:LOCALAPPDATA\Microsoft\Windows\Explorer\iconcache_*.db") }
     @{ Id = 'informes-error'; Grupo = 'Windows'; Nombre = 'Informes de errores de Windows'; Ayuda = 'Informes de cuelgues ya enviados o en cola.'; On = $true; Riesgo = 'bajo'; Dias = 0; Admin = $true; Cierra = @(); Rutas = @("$env:ProgramData\Microsoft\Windows\WER\ReportArchive\*", "$env:ProgramData\Microsoft\Windows\WER\ReportQueue\*") }
@@ -69,7 +69,7 @@ function Get-Papelera { try { Get-ChildItem -LiteralPath "$unidad`:\`$Recycle.Bi
 
 if ($Accion -eq 'Analizar') {
     $total = [int64]0
-    foreach ($c in $cats) {
+    foreach ($c in @($cats | Where-Object { -not $Ids.Count -or $Ids -contains $_.Id })) {
         if ($c.Especial -eq 'papelera') { $f = @(Get-Papelera); $m = [pscustomobject]@{ Bytes = [int64]($f | Measure-Object Length -Sum).Sum; Archivos = $f.Count } } else { $m = Get-Medida $c.Rutas $c.Dias }
         $total += $m.Bytes
         Emit @{ evento = 'categoria'; id = $c.Id; grupo = $c.Grupo; nombre = $c.Nombre; ayuda = $c.Ayuda; marcada = $c.On; riesgo = $c.Riesgo; bytes = $m.Bytes; archivos = $m.Archivos; admin = $c.Admin; abiertos = @($c.Cierra | Where-Object { Get-Process -Name $_ -ErrorAction SilentlyContinue }) }
@@ -223,6 +223,7 @@ function Test-Activo([string]$clave, [string]$nombre) {
     $true
 }
 
+$tiendaInicio = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData'
 if ($Accion -eq 'InicioListar') {
     foreach ($f in $fuentes) {
         if ($f.Run) {
@@ -235,6 +236,15 @@ if ($Accion -eq 'InicioListar') {
     }
     foreach ($t in @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskPath -notlike '\Microsoft\*' -and ($_.Triggers | Where-Object { $_.CimClass.CimClassName -in 'MSFT_TaskLogonTrigger', 'MSFT_TaskBootTrigger' }) })) {
         Emit @{ evento = 'inicio'; tipo = 'tarea'; id = "$($t.TaskPath)|$($t.TaskName)"; nombre = $t.TaskName; ambito = 'Tarea programada'; orden = (@($t.Actions | ForEach-Object { $_.Execute }) -join ', '); activo = ($t.State -ne 'Disabled') }
+    }
+    # Apps de la Tienda que arrancan solas: estado 0/1 apagada, 2 encendida; 3 y 4 los fija una directiva y no se pueden cambiar
+    foreach ($app in @(Get-ChildItem -LiteralPath $tiendaInicio -ErrorAction SilentlyContinue)) {
+        foreach ($t in @(Get-ChildItem -LiteralPath $app.PSPath -ErrorAction SilentlyContinue)) {
+            if ($t.GetValueNames() -notcontains 'UserEnabledStartupOnce') { continue }
+            $estado = [int]$t.GetValue('State', -1); if ($estado -notin 0, 1, 2) { continue }
+            $familia = $app.PSChildName; $nombre = (($familia -split '_')[0] -split '\.')[-1]
+            Emit @{ evento = 'inicio'; tipo = 'tienda'; id = "$familia|$($t.PSChildName)"; nombre = $nombre; ambito = 'App de la Tienda'; orden = "tienda:$familia"; activo = ($estado -eq 2) }
+        }
     }
     # Último arranque medido por el propio Windows (Diagnostics-Performance) y qué lo ralentizó; solo se informa si el registro lo permite leer
     try {
@@ -263,6 +273,11 @@ if ($Accion -eq 'InicioCambiar') {
             if ($partes.Count -ne 2 -or $partes[0] -notmatch '^HK(LM|CU):\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\(Run|Run32|StartupFolder)$' -or $partes[1] -match '[\\/]') { throw 'Elemento de inicio no válido.' }
             if ($partes[0] -like 'HKLM:*' -and -not (Test-EsAdmin)) { throw 'Hace falta administrador para cambiar los programas de todos los usuarios.' }
             Set-ValorSeguro $partes[0] $partes[1] ([byte[]]($(if ($Activar) { 2 } else { 3 }), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) 'Binary'
+        } elseif ($Tipo -eq 'tienda') {
+            if ($partes.Count -ne 2 -or $partes[0] -notmatch '^[\w.\-]+$' -or $partes[1] -notmatch '^[\w.\- ]+$' -or $partes[0] -match '^\.+$' -or $partes[1] -match '^\.+$') { throw 'Elemento de inicio no válido.' }
+            $clave = "$tiendaInicio\$($partes[0])\$($partes[1])"
+            if (-not (Test-Path -LiteralPath $clave) -or (Get-Item -LiteralPath $clave).GetValueNames() -notcontains 'UserEnabledStartupOnce') { throw 'Esa app ya no tiene arranque con Windows.' }
+            Set-ValorSeguro $clave 'State' $(if ($Activar) { 2 } else { 1 }) 'DWord'
         } elseif ($Tipo -eq 'tarea') {
             if ($partes.Count -ne 2 -or -not (Test-EsAdmin)) { throw 'Hace falta administrador para cambiar tareas programadas.' }
             # Sin comodines ni «..»: la ruta empieza por «\» y el nombre no lleva separadores (así no se toca más de una tarea)

@@ -21,7 +21,7 @@ $libre = (Get-PSDrive -Name ($env:SystemDrive.TrimEnd(':'))).Free / 1GB
 Write-Output ("  Espacio libre en {0}: {1:N1} GB" -f $env:SystemDrive, $libre)
 if ($libre -lt 15) { Write-Output "  $($E.Error) Hace falta al menos 15 GB libres. Libera espacio (Limpiar temporales / Analizar espacio) y repite."; exit 1 }
 $bat = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue
-if ($bat -and $bat.BatteryStatus -eq 1 -and $bat.EstimatedChargeRemaining -lt 50) { Write-Output "  $($E.Error) Conecta el cargador antes de actualizar (batería al $($bat.EstimatedChargeRemaining) %)."; exit 1 }
+if ((Test-EnBateria) -and $bat.EstimatedChargeRemaining -lt 50) { Write-Output "  $($E.Error) Conecta el cargador antes de actualizar (batería al $($bat.EstimatedChargeRemaining) %)."; exit 1 }
 try { if ((Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop).ProtectionStatus -eq 'On') { Write-Output "  $($E.Aviso) El disco del sistema tiene BitLocker activo: asegúrate de tener la clave de recuperación guardada antes de seguir." } } catch { }
 if (-not (Test-Internet)) { Write-Output "  $($E.Error) Sin conexión a Internet."; exit 1 }
 $pend = (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')

@@ -484,7 +484,7 @@ $GlifosScript = @{
     'Mantenimiento\Diagnostico_Completo.ps1'=0xE9D9; 'Mantenimiento\Red_WiFi_y_Claves.ps1'=0xE701
     'Mantenimiento\Pantalla_Nitidez.ps1'=0xE7F4; 'Mantenimiento\Personalizar_Windows11.ps1'=0xE790
     'Mantenimiento\Desinstalar_Office.ps1'=0xE74D; 'Mantenimiento\Desinstalar_Bloatware_Win11.ps1'=0xEA99; 'Mantenimiento\Quitar_IA_Windows.ps1'=0xE72E
-    'Mantenimiento\Analizar_Espacio_Disco.ps1'=0xE9D2; 'Mantenimiento\Reparar_Windows_y_Tienda.ps1'=0xE90F
+    'Mantenimiento\Analizar_Espacio_Disco.ps1'=0xE9D2; 'Mantenimiento\Buscar_Duplicados.ps1'=0xE8C8; 'Mantenimiento\Reparar_Windows_y_Tienda.ps1'=0xE90F
     'Mantenimiento\Activar_Seguridad_Windows.ps1'=0xEA18; 'Mantenimiento\Actualizar_Version_Windows.ps1'=0xE898
     'Mantenimiento\Reparar_Red.ps1'=0xE774; 'Mantenimiento\Desinstalar_Total.ps1'=0xE74D; 'Mantenimiento\Limpiar_Registro_Huerfano.ps1'=0xE74D; 'Mantenimiento\Limpiar_Navegadores.ps1'=0xE774
     'Mantenimiento\Reparar_Impresoras.ps1'=0xE749; 'Mantenimiento\Programas_Inicio.ps1'=0xE7E8
@@ -502,7 +502,7 @@ $GlifosScript = @{
 }
 
 $form = New-Object Windows.Forms.Form
-$form.Text = 'Nitrit0 Kit'
+$form.Text = 'Nitrit0 Total Repair'
 $form.Size = New-Object Drawing.Size(1240, 800)
 $form.StartPosition = 'Manual'; $form.Location = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Location; $form.WindowState = 'Maximized'
 $form.Font = New-Object Drawing.Font($script:Fuentes.UI, (9 * $script:Z))
@@ -521,7 +521,7 @@ if ($bmpLogo) {
     $pb = New-Object Windows.Forms.PictureBox; $pb.Image = $bmpLogo; $pb.SizeMode = 'Zoom'; $pb.Size = New-Object Drawing.Size([int](38 * $KK), [int](38 * $KK)); $pb.Location = New-Object Drawing.Point([int](22 * $KK), [int](16 * $KK))
     $cab.Controls.Add($pb); $x0 = [int](70 * $KK)
 }
-$tit = New-Object Windows.Forms.Label; $tit.Text = 'Nitrit0 Kit'; $tit.ForeColor = (Get-Tc 'Texto'); $tit.AutoSize = $true
+$tit = New-Object Windows.Forms.Label; $tit.Text = 'Nitrit0 Total Repair'; $tit.ForeColor = (Get-Tc 'Texto'); $tit.AutoSize = $true
 $tit.Font = New-Object Drawing.Font($script:Fuentes.Display, (14.5 * $script:Z)); $tit.Location = New-Object Drawing.Point($x0, [int](5 * $KK))
 $sub = New-Object Windows.Forms.Label; $sub.ForeColor = $cTexto; $sub.AutoSize = $true
 $sub.Font = New-Object Drawing.Font($script:Fuentes.UI, (9 * $script:Z)); $sub.Location = New-Object Drawing.Point(($x0 + 2), [int](34 * $KK))

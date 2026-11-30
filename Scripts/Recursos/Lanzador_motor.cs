@@ -9,7 +9,7 @@ using System.Reflection;
 using System.Text;
 using System.Windows.Forms;
 [assembly: AssemblyTitle("@TITULO@")]
-[assembly: AssemblyProduct("Nitrit0 Kit")]
+[assembly: AssemblyProduct("Nitrit0 Total Repair")]
 [assembly: AssemblyVersion("1.0.0.0")]
 static class Lanzador {
     static string Q(string a) {

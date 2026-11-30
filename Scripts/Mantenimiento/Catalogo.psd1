@@ -9,7 +9,7 @@
 QUÉ HACE: abre una ventana para elegir el modo. Todo lo que cambia el registro, los servicios o el plan de energía se guarda en Salidas\Optimizador_Respaldo_*.json y se puede deshacer con el modo Revertir.
 - Analizar: solo diagnostica y recomienda.
 - Fluidez: sin transparencias ni animaciones pesadas, sin apps en segundo plano ni anuncios, Edge sin precarga, y el Explorador no adivina el tipo de carpeta al abrirla.
-- Juego: plan de Máximo rendimiento, HAGS, GameDVR fuera y prioridad multimedia.
+- Juego: plan de Máximo rendimiento, HAGS, GameDVR fuera y prioridad multimedia. En procesadores Ryzen X3D usa el plan Equilibrado y no toca GameDVR.
 - Normal: plan equilibrado y reparto multimedia por defecto.
 - Privacidad: sin contenido patrocinado, Cortana, publicidad, Copilot/Recall, telemetría al mínimo, ubicación desactivada por directiva (Encontrar mi dispositivo y Mapas no localizarán el equipo) ni sincronización forzada.
 - Limpieza: temporales, caché de Windows Update y navegadores, y papelera.
@@ -94,7 +94,7 @@ Ajustes visuales de Windows 11 + cambio de nombre del equipo y cambio/restableci
     'Instalador_Basico.ps1' = @{ Titulo = 'Instalar apps básicas'; Categoria = 'Software'; Timeout = 5400; Peligroso = $false; SinDestino = $true; Simulable = $true
         Descripcion = 'Equipo nuevo o recién formateado: instala las apps básicas para empezar a trabajar (navegador, compresor, PDF, vídeo...) con casillas: Chrome, Firefox, Brave, WinRAR, 7-Zip, Foxit, VLC... (AnyDesk, Steam y Discord sin marcar). El pack personal añade Office 2013. Con tiempo máximo, reintentos y caché local si el pendrive se desconecta.'
         Ayuda = @'
-QUÉ HACE: abre una ventana donde marcas qué programas instalar. Usa winget (máx. 15 min por programa) y, si falla, descarga el instalador oficial y comprueba su firma digital. WinRAR se instala en modo de prueba, salvo que el pack lleve licencia (solo el pack personal). AnyDesk no se instala con arranque automático. Todo queda en Datos\Logs.
+QUÉ HACE: abre una ventana donde marcas qué programas instalar. Usa winget (máx. 15 min por programa) y, si falla o no está (Windows LTSC), descarga el instalador oficial y comprueba su firma digital o su huella SHA-256. WinRAR se instala en modo de prueba, salvo que el pack lleve licencia (solo el pack personal). AnyDesk no se instala con arranque automático. Todo queda en Datos\Logs.
 '@ }
     'Desinstalar_Office.ps1' = @{ Titulo = 'Desinstalar Office'; Simulable = $true; Categoria = 'Software'; Timeout = 3600; Peligroso = $true; SinDestino = $true
         Descripcion = 'Quita cualquier versión de Office y limpia carpetas y registro para reinstalar de cero. Con modo simulación y punto de restauración.'
@@ -106,6 +106,13 @@ Deja el PC totalmente limpio de versiones anteriores o preinstaladas de Office/3
         Ayuda = @'
 CUÁNDO USARLO: cuando el disco C: sigue lleno después de pasar la limpieza de temporales y no sabes dónde se han ido los GB.
 Muestra cuánto pesan las carpetas del usuario, si existe Windows.old o copias de móvil, y lista los 20 archivos más pesados (>200 MB) con su ruta exacta.
+'@ }
+    'Buscar_Duplicados.ps1' = @{ Titulo = 'Buscar archivos duplicados'; Categoria = 'Diagnóstico'; Peligroso = $false; SinDestino = $true; Timeout = 7200
+        Descripcion = 'Falta espacio y hay fotos, vídeos o descargas repetidas: dice qué archivos son idénticos y cuánto ocupan de más, sin borrar nada.'
+        Ayuda = @'
+CUÁNDO USARLO: cuando el disco se llena con copias de las mismas fotos, vídeos o instaladores.
+Compara el contenido, no el nombre. Busca en las carpetas personales o en la que elijas. No borra ni mueve nada: deja un informe con las rutas para decidir a mano.
+No entra en Windows, en los programas ni en AppData, y no abre los archivos que solo están en la nube.
 '@ }
     'Desinstalar_Bloatware_Win11.ps1' = @{ Titulo = 'Quitar bloatware de Windows 11'; Simulable = $true; Categoria = 'Software'; Peligroso = $true; SinDestino = $true
         Descripcion = 'Detecta y desinstala con casillas el Bloatware de Windows 11 (Clipchamp, Bing, Solitario, Cortana, TikTok, etc.).'
@@ -141,7 +148,7 @@ Conviene ejecutarlo antes de optimizar, desinstalar programas o cambiar ajustes.
     'Copia_Datos_Usuario.ps1' = @{ Titulo = 'Copia de datos del usuario'; Simulable = $true; Categoria = 'Mantenimiento'; Timeout = 14400; Peligroso = $false; SinDestino = $true
         Descripcion = 'Copia de seguridad de Escritorio, Documentos, Imágenes, Descargas y marcadores en la carpeta que elijas (con reintentos).'
         Ayuda = @'
-Te pide la carpeta de destino y comprueba que haya espacio. Usa robocopy con reintentos y deja un registro (robocopy.log) junto a la copia.
+Te pide la carpeta de destino y comprueba que haya espacio. Cada carpeta se copia desde donde esté, aunque se haya movido a OneDrive o a otro disco. Si es de otro usuario, mejor con su sesión iniciada. Usa robocopy con reintentos y deja un registro (robocopy.log) junto a la copia.
 '@ }
     'Copia_Drivers.ps1' = @{ Titulo = 'Copia de drivers'; Categoria = 'Mantenimiento'; Peligroso = $false; SinDestino = $true; Timeout = 1500
         Descripcion = 'Exporta los controladores de terceros instalados (antes de formatear) a Datos\Drivers\<equipo>.'
@@ -263,7 +270,7 @@ OJO: si cambias la IP del adaptador por el que llega Internet o una conexión re
         Ayuda = 'Solo lee lo que Windows ve de la BIOS: no cambia nada en Windows ni en la BIOS. Las rutas de menú son orientativas según la marca de la placa. Si hay BitLocker, avisa de suspenderlo antes de entrar en la BIOS.' }
     'Clonar_Disco.ps1' = @{ Titulo = 'Clonar disco (Windows a otro disco)'; Categoria = 'Mantenimiento'; Peligroso = $true;SinDestino = $true; Timeout = 43200
         Descripcion = 'Cambias de disco (HDD a SSD o a uno más pequeño) y quieres llevarte Windows tal cual: copia el sistema, los datos y deja el arranque listo.'
-        Ayuda = 'Elige origen y destino; empieza en modo simulación (enseña el plan y no cambia nada). Al clonar de verdad BORRA ENTERO el disco destino y exige escribir la confirmación. Nunca deja elegir el disco de Windows en marcha ni el del kit. El origen no se modifica. Copia Windows con DISM desde una instantánea (VSS) usando una imagen temporal en otro disco con sitio libre. Solo discos GPT/UEFI, no dinámicos. Si había BitLocker, el destino queda sin cifrar. Después de clonar, desconecta el disco antiguo antes de arrancar con el nuevo.' }
+        Ayuda = 'Elige origen y destino; empieza en modo simulación (enseña el plan y no cambia nada). Al clonar de verdad BORRA ENTERO el disco destino y exige escribir la confirmación. Nunca deja elegir el disco de Windows en marcha ni el del kit. El origen no se modifica. Copia Windows con DISM desde una instantánea (VSS) usando una imagen temporal en otro disco con sitio libre. Solo discos GPT/UEFI, no dinámicos. Mientras clona usa una copia de tu plan de energía sin suspensión de USB, de discos ni del equipo, y al terminar vuelve al de antes. Si un disco se suelta a mitad, espera 15 minutos a que vuelva el mismo y sigue. Si había BitLocker, el destino queda sin cifrar. Después de clonar, desconecta el disco antiguo antes de arrancar con el nuevo.' }
     'Disco_Destino_Instalacion.ps1' = @{ Titulo = 'Disco que borraría el instalador'; Categoria = 'Diagnóstico'; Peligroso = $false; SinDestino = $true; Timeout = 60
         Descripcion = 'Vas a instalar Windows con Rufus en modo silencioso o con un autounattend: te dice qué disco se borraría (el 0), qué tiene dentro y si es el de Windows.'
         Ayuda = 'Solo lee los discos y sus particiones: no cambia ni borra nada. La instalación silenciosa de Rufus formatea el primer disco entero, con todas sus particiones (también las de datos). Si hay más de un disco, desactiva el puerto de los demás en la BIOS o desconecta su cable antes de arrancar.' }

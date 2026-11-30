@@ -30,7 +30,7 @@ export function revisiones(r: Resumen, v: Vivo | null): Revision[] {
     : { tono: 'ok', titulo: 'Memoria con margen', detalle: `${num(v.ramUsadaGb)} de ${num(v.ramGb)} GB en uso.` })
   const dias = diasEncendido(r)
   if (Number.isFinite(dias)) lista.push(dias > 14
-    ? { tono: 'aviso', titulo: 'Lleva mucho sin reiniciarse', detalle: `${Math.floor(dias)} días encendido. Reiniciar aplica actualizaciones pendientes.` }
+    ? { tono: 'aviso', titulo: 'Lleva mucho sin reiniciarse', detalle: `${Math.floor(dias)} días encendido. Reiniciar aplica actualizaciones pendientes.`, accion: 'reiniciar' }
     : { tono: 'ok', titulo: 'Reinicio reciente', detalle: `Encendido desde hace ${dias < 1 ? `${Math.max(1, Math.round(dias * 24))} h` : `${num(dias)} días`}.` })
   return lista
 }
@@ -90,6 +90,7 @@ export default function Inicio({ elementos, favoritas, alLanzar, ocupado, encola
 
   return (
     <div className="pagina">
+      <div className="cabeza-inicio">
       <PageHeader
         titulo={pendientes ? `${pendientes === 1 ? 'Hay una cosa' : `Hay ${pendientes} cosas`} que mirar en ${equipo}` : `Sin avisos en la revisión rápida de ${equipo}`}
         subtitulo={[r.modelo, r.windows].filter(Boolean).join(' · ') || undefined}
@@ -100,13 +101,14 @@ export default function Inicio({ elementos, favoritas, alLanzar, ocupado, encola
           <button className="boton principal-b" disabled={ocupado} onClick={alDiagnostico}>Diagnóstico rápido</button>
         </>}
       />
-      {fallo && <p className="aviso-txt" role="alert">No se pudo actualizar los datos: {fallo}</p>}
       {criatura && (
         <section className="bloque bichobit-inicio" aria-label="Bichobit">
           <Bichobit etapa={etapaGuardada(criatura)} piezas={criatura.piezas} escala={6} />
           <div><h2>Bichobit de {equipo}</h2><p className="nota-vacia">{NOMBRE_ETAPA[etapaGuardada(criatura)]} desde la revisión del {new Date(criatura.fecha).toLocaleDateString('es-ES')}. Cada pieza muestra cómo salió su parte del equipo.</p></div>
         </section>
       )}
+      </div>
+      {fallo && <p className="aviso-txt" role="alert">No se pudo actualizar los datos: {fallo}</p>}
       <PanelRendimiento r={r} v={v} />
       <div className="inicio">
         <div className="columna">
@@ -131,7 +133,7 @@ export default function Inicio({ elementos, favoritas, alLanzar, ocupado, encola
               return (
                 <div className="unidad" key={x.letra}>
                   <b className="num">{x.letra}:</b>
-                  <div><div>{x.etiqueta || 'Sin etiqueta'}</div><Medidor etiqueta={`Espacio usado en ${x.letra}:`} valor={usado} max={x.totalGb} tono={pct > 0.95 ? 'error' : pct > 0.9 ? 'aviso' : undefined} /></div>
+                  <div><div>{x.etiqueta || 'Disco local'}</div><Medidor etiqueta={`Espacio usado en ${x.letra}:`} valor={usado} max={x.totalGb} tono={pct > 0.95 ? 'error' : pct > 0.9 ? 'aviso' : undefined} /></div>
                   <span className="sub num">{num(x.libreGb, 0)} libres de {num(x.totalGb, 0)} GB</span>
                 </div>
               )

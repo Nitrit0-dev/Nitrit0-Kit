@@ -566,22 +566,31 @@ function Invoke-ModoJuego {
     Write-Output "`n$($E.Cohete) APLICANDO MODO JUEGO..."
     $portatil = Test-EsPortatil
 
-    # Plan: Máximo rendimiento si Windows lo permite; si no, Alto rendimiento
-    $ultimate = 'e9a42b02-d5df-448d-aa00-03f14749eb61'
-    $existe = ((& powercfg.exe /list 2>&1) | Out-String) -match $ultimate
-    if (-not $existe -and -not $portatil) { & powercfg.exe /duplicatescheme $ultimate 2>&1 | Out-Null }
-    $script:PlanOk = $false
-    if (-not $portatil) { Set-PlanEnergia -Guid $ultimate -Nombre 'Máximo rendimiento' }
-    if (-not $script:PlanOk) { Set-PlanEnergia -Guid '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' -Nombre 'Alto rendimiento' }
-    if ($portatil) { Write-Output "  $($E.Aviso) Es un portátil: la batería durará menos con este plan. Usa el modo Normal al desenchufar." }
+    $x3d = Test-CpuX3D
+    if ($x3d) {
+        Set-PlanEnergia -Guid '381b4222-f694-41f0-9685-ff5bb260df2e' -Nombre 'Equilibrado'
+        Write-Output "  $($E.Aviso) Procesador Ryzen X3D: se usa el plan Equilibrado y la grabación de juegos no se toca (Windows los necesita para repartir los núcleos). Si ya habías aplicado este modo, deshaz lo anterior con Revertir."
+    }
+    else {
+        # Plan: Máximo rendimiento si Windows lo permite; si no, Alto rendimiento
+        $ultimate = 'e9a42b02-d5df-448d-aa00-03f14749eb61'
+        $existe = ((& powercfg.exe /list 2>&1) | Out-String) -match $ultimate
+        if (-not $existe -and -not $portatil) { & powercfg.exe /duplicatescheme $ultimate 2>&1 | Out-Null }
+        $script:PlanOk = $false
+        if (-not $portatil) { Set-PlanEnergia -Guid $ultimate -Nombre 'Máximo rendimiento' }
+        if (-not $script:PlanOk) { Set-PlanEnergia -Guid '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' -Nombre 'Alto rendimiento' }
+        if ($portatil) { Write-Output "  $($E.Aviso) Es un portátil: la batería durará menos con este plan. Usa el modo Normal al desenchufar." }
+    }
 
     # HAGS y modo Juego; grabación en segundo plano fuera
     [void](Set-ValorRegistro -Ruta 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -Nombre 'HwSchMode' -Valor 2 -Tipo 'DWord' -Opcional)
     [void](Set-ValorRegistro -Ruta 'HKCU:\Software\Microsoft\GameBar' -Nombre 'AllowAutoGameMode' -Valor 1 -Tipo 'DWord' -Opcional)
     [void](Set-ValorRegistro -Ruta 'HKCU:\Software\Microsoft\GameBar' -Nombre 'AutoGameModeEnabled' -Valor 1 -Tipo 'DWord' -Opcional)
-    [void](Set-ValorRegistro -Ruta 'HKCU:\System\GameConfigStore' -Nombre 'GameDVR_Enabled' -Valor 0 -Tipo 'DWord' -Opcional)
-    [void](Set-ValorRegistro -Ruta 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Nombre 'AppCaptureEnabled' -Valor 0 -Tipo 'DWord' -Opcional)
-    [void](Set-ValorRegistro -Ruta 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR' -Nombre 'AllowGameDVR' -Valor 0 -Tipo 'DWord' -Opcional)
+    if (-not $x3d) {
+        [void](Set-ValorRegistro -Ruta 'HKCU:\System\GameConfigStore' -Nombre 'GameDVR_Enabled' -Valor 0 -Tipo 'DWord' -Opcional)
+        [void](Set-ValorRegistro -Ruta 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Nombre 'AppCaptureEnabled' -Valor 0 -Tipo 'DWord' -Opcional)
+        [void](Set-ValorRegistro -Ruta 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR' -Nombre 'AllowGameDVR' -Valor 0 -Tipo 'DWord' -Opcional)
+    }
 
     # Programador multimedia: prioridad para juegos
     $mm = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
@@ -594,7 +603,7 @@ function Invoke-ModoJuego {
         [void](Set-ValorRegistro -Ruta 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling' -Nombre 'PowerThrottlingOff' -Valor 1 -Tipo 'DWord' -Opcional)
     }
 
-    Write-Output "$($E.OK) HAGS, Modo Juego, GameDVR y prioridad multimedia ajustados ($($script:Aplicados) cambios, $($script:Rechazados) rechazados)."
+    Write-Output "$($E.OK) HAGS, Modo Juego$(if (-not $x3d) { ', GameDVR' }) y prioridad multimedia ajustados ($($script:Aplicados) cambios, $($script:Rechazados) rechazados)."
     Write-Output "$($E.OK) SmartScreen y Defender se mantienen sin cambios."
     Write-Output "$($E.Aviso) Reinicia el equipo para aplicar HAGS y los cambios de gráficos."
     Write-Output "`n$($E.OK) MODO JUEGO APLICADO."

@@ -24,7 +24,7 @@ if ($RestaurarBcd -and $SoloAnalizar) { Exit-Kit 'Error' '-RestaurarBcd cambia e
 if ($RestaurarBcd) {
     Assert-Admin 'restaurar el arranque'
     if (-not (Test-Path -LiteralPath $RestaurarBcd)) { Exit-Kit 'Error' "No encuentro la copia del BCD: $RestaurarBcd" }
-    if (-not (Confirm-Accion "Se va a SUSTITUIR el almacén de arranque actual por:`n$RestaurarBcd`n`nSi la copia no es de este equipo y este disco, Windows podría no arrancar.`n`n¿Continuar?" 'Nitrit0 Kit - Restaurar arranque' -Siempre)) { Exit-Kit 'Cancelado' 'Cancelado: no se ha tocado el arranque.' }
+    if (-not (Confirm-Accion "Se va a SUSTITUIR el almacén de arranque actual por:`n$RestaurarBcd`n`nSi la copia no es de este equipo y este disco, Windows podría no arrancar.`n`n¿Continuar?" 'Nitrit0 Total Repair - Restaurar arranque' -Siempre)) { Exit-Kit 'Cancelado' 'Cancelado: no se ha tocado el arranque.' }
     try { $r = Invoke-Proceso $bcdedit ('/import "{0}"' -f $RestaurarBcd) 60 'Restaurar BCD' 20 } catch { Exit-Kit 'Error' "No se pudo restaurar: $($_.Exception.Message)" }
     Write-Log "Reparar_Arranque_y_WinRE: BCD repuesto desde $RestaurarBcd (código $($r.Codigo))"
     if ($r.Codigo -ne 0) { Exit-Kit 'Error' "bcdedit no pudo importar la copia (código $($r.Codigo))." }
@@ -75,13 +75,13 @@ $elegidos = Show-Marcables 'Reparar arranque y WinRE' 'HERRAMIENTA TÉCNICA. Mar
 if ($null -eq $elegidos -or -not $elegidos.Count) { Exit-Kit 'Cancelado' 'No se ha tocado el arranque.' }
 $ids = @($elegidos | ForEach-Object { $_.Id })
 $lista = (@(if ('bcdboot' -in $ids) { '• reconstruir los archivos de arranque' }; if ('winre' -in $ids) { '• habilitar WinRE' }) -join "`n")
-if (-not (Confirm-Accion "VAS A MODIFICAR EL ARRANQUE DE WINDOWS:`n$lista`n`nSe guarda antes una copia del BCD. Un corte de luz durante el proceso puede dejar el equipo sin arrancar.`n`n¿Continuar?" 'Nitrit0 Kit - Confirmación crítica' -Siempre)) { Exit-Kit 'Cancelado' 'Cancelado: no se ha tocado el arranque.' }
+if (-not (Confirm-Accion "VAS A MODIFICAR EL ARRANQUE DE WINDOWS:`n$lista`n`nSe guarda antes una copia del BCD. Un corte de luz durante el proceso puede dejar el equipo sin arrancar.`n`n¿Continuar?" 'Nitrit0 Total Repair - Confirmación crítica' -Siempre)) { Exit-Kit 'Cancelado' 'Cancelado: no se ha tocado el arranque.' }
 # BitLocker: tocar el BCD o la EFI puede hacer que el equipo pida la clave de recuperación al reiniciar. Se suspende para el próximo reinicio; si no se puede, se avisa y se pide confirmar
 if (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue) {
     $blv = $null; try { $blv = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop } catch { }
     if ($blv -and $blv.ProtectionStatus -eq 'On') {
         try { Suspend-BitLocker -MountPoint $env:SystemDrive -RebootCount 1 -ErrorAction Stop | Out-Null; Write-Output "  $($E.Info) BitLocker suspendido para el próximo reinicio (se reactiva solo)." }
-        catch { if (-not (Confirm-Accion "BitLocker está activo y no se ha podido suspender ($($_.Exception.Message)).`n`nAl reiniciar, el equipo puede pedir la clave de recuperación. Ten la clave a mano.`n`n¿Continuar de todos modos?" 'Nitrit0 Kit - BitLocker' -Siempre)) { Exit-Kit 'Cancelado' 'Cancelado: no se ha tocado el arranque.' } }
+        catch { if (-not (Confirm-Accion "BitLocker está activo y no se ha podido suspender ($($_.Exception.Message)).`n`nAl reiniciar, el equipo puede pedir la clave de recuperación. Ten la clave a mano.`n`n¿Continuar de todos modos?" 'Nitrit0 Total Repair - BitLocker' -Siempre)) { Exit-Kit 'Cancelado' 'Cancelado: no se ha tocado el arranque.' } }
     }
 }
 

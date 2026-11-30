@@ -52,7 +52,7 @@ else {
 $L = $sel.Letra; $bloque = 1MB; $porArchivo = 256
 $nBloques = [int64][math]::Floor(($sel.Libre - 32MB) / $bloque)
 if ($nBloques -lt 8) { Exit-Kit 'Cancelado' "${L}: tiene muy poco espacio libre ($(Format-Tam $sel.Libre)): libera espacio y vuelve a probar." }
-if (-not $SinPreguntas -and -not (Confirm-Accion "Se van a escribir unos $(Format-Tam ($nBloques * $bloque)) de archivos de prueba en ${L}: ($(if ($sel.Etiqueta) { $sel.Etiqueta } else { 'sin etiqueta' })) y se borrarán al terminar.`n`nTus archivos no se tocan, pero si el dispositivo es falsificado lo que ya tenga guardado podría estropearse.`n`n¿Hacer copia de lo importante antes y continuar?" 'Nitrit0 Kit' -Siempre)) { Exit-Kit 'Cancelado' 'No se ha probado nada.' }
+if (-not $SinPreguntas -and -not (Confirm-Accion "Se van a escribir unos $(Format-Tam ($nBloques * $bloque)) de archivos de prueba en ${L}: ($(if ($sel.Etiqueta) { $sel.Etiqueta } else { 'sin etiqueta' })) y se borrarán al terminar.`n`nTus archivos no se tocan, pero si el dispositivo es falsificado lo que ya tenga guardado podría estropearse.`n`n¿Hacer copia de lo importante antes y continuar?" 'Nitrit0 Total Repair' -Siempre)) { Exit-Kit 'Cancelado' 'No se ha probado nada.' }
 
 $dir = Join-Path "${L}:\" 'Nitrit0_PruebaCapacidad'
 # Restos de una prueba anterior cancelada a la fuerza (el «finally» no corre al cancelar): son solo archivos .bin de esta herramienta
@@ -83,7 +83,7 @@ try {
     # Con poco volumen respecto a la RAM, Windows puede servir la lectura desde su caché: se pide desconectar y reconectar para que lea del dispositivo
     $ram = [int64](Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue).TotalPhysicalMemory
     if (-not $SinPreguntas -and $ram -gt 0 -and ($escritos * $bloque) -lt ($ram * 0.7)) {
-        [void][Windows.Forms.MessageBox]::Show("Para que la comprobación sea fiable:`n`n1. Expulsa el dispositivo con «Quitar hardware de forma segura».`n2. Vuelve a conectarlo.`n3. Pulsa Aceptar aquí.", 'Nitrit0 Kit', 'OK', 'Information')
+        [void][Windows.Forms.MessageBox]::Show("Para que la comprobación sea fiable:`n`n1. Expulsa el dispositivo con «Quitar hardware de forma segura».`n2. Vuelve a conectarlo.`n3. Pulsa Aceptar aquí.", 'Nitrit0 Total Repair', 'OK', 'Information')
         $nueva = @(Get-Volume | Where-Object { $_.DriveLetter -and (Test-Path -LiteralPath "$($_.DriveLetter):\Nitrit0_PruebaCapacidad") } | Select-Object -First 1)
         if ($nueva.Count) { $dir = Join-Path "$($nueva[0].DriveLetter):\" 'Nitrit0_PruebaCapacidad' } else { Write-Output "  $($E.Aviso) No encuentro los archivos de prueba tras reconectar: se lee sin reconectar (el resultado puede ser menos fiable)." }
     }

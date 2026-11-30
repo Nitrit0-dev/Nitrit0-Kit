@@ -3,11 +3,12 @@
   "productName": "Nitrit0 Clonador",
   "electronVersion": "45.3.1",
   "electronDist": "node_modules/electron/dist",
+  "electronLanguages": ["es", "es-419", "en-US"],
   "extraMetadata": { "main": "./out-clonador/main/index.js" },
   "directories": { "output": "bin-clonador" },
-  "extraResources": [{ "from": "build/icono-256.png", "to": "icono.png" }],
+  "extraResources": [{ "from": "build/icono-clonador.ico", "to": "icono-clonador.ico" }],
   "files": ["out-clonador/**", "package.json", "!**/node_modules/**"],
   "compression": "maximum",
-  "win": { "target": [{ "target": "portable", "arch": ["x64"] }], "icon": "build/icono.ico", "signAndEditExecutable": false },
-  "portable": { "artifactName": "Nitrit0_Clonador.exe", "requestExecutionLevel": "admin" }
+  "win": { "target": [{ "target": "portable", "arch": ["x64"] }], "icon": "build/icono-clonador.ico", "signAndEditExecutable": false },
+  "portable": { "artifactName": "Nitrit0_Disk.exe", "requestExecutionLevel": "admin" }
 }

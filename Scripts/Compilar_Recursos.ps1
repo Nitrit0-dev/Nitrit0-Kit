@@ -27,4 +27,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "csc falló (código $LASTEXITCODE)" }
 } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 [IO.File]::WriteAllText((Join-Path $dir 'Nit.Ejecutor.src.sha256'), $sha, (New-Object Text.UTF8Encoding($false)))
+Write-Host "OK  $dll ($([math]::Round((Get-Item -LiteralPath $dll).Length / 1KB)) KB)." -ForegroundColor Green
+
+# El grabador de pendrives (Grabar_Motor.ps1): su C# va en un .cs aparte
+$fuente = Join-Path $dir 'Nit.Grabador.cs'
+$sha = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes(([IO.File]::ReadAllText($fuente) -replace "`r`n", "`n")))).Replace('-', '')
+$dll = Join-Path $dir 'Nit.Grabador.dll'
+& $csc /nologo /target:library "/out:$dll" /reference:System.dll $fuente
+if ($LASTEXITCODE -ne 0) { throw "csc falló con Nit.Grabador.cs (código $LASTEXITCODE)" }
+[IO.File]::WriteAllText((Join-Path $dir 'Nit.Grabador.src.sha256'), $sha, (New-Object Text.UTF8Encoding($false)))
 Write-Host "OK  $dll ($([math]::Round((Get-Item -LiteralPath $dll).Length / 1KB)) KB). Ahora: Regenerar_Integridad.ps1" -ForegroundColor Green

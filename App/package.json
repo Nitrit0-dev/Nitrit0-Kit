@@ -1,7 +1,7 @@
 {
   "name": "nitrit0-app",
   "version": "0.1.0",
-  "description": "Nitrit0 Kit: app de soporte técnico (interfaz Electron sobre los scripts del kit)",
+  "description": "Nitrit0 Total Repair: app de soporte técnico (interfaz Electron sobre los scripts del kit)",
   "private": true,
   "main": "./out/main/index.js",
   "scripts": {
@@ -9,11 +9,12 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "tipos": "tsc --noEmit -p tsconfig.json",
+    "pruebas": "node --test \"pruebas/*.test.ts\"",
     "empaquetar": "electron-vite build && node empaquetar.mjs",
-    "empaquetar:unico": "electron-vite build && electron-builder --win portable --x64 && node poner_icono.mjs \"bin-unico/win-unpacked/Nitrit0 Kit.exe\"",
-    "antivirus": "electron-vite build --config electron.vite.antivirus.config.ts && electron-builder --config electron-builder.antivirus.json --win portable --x64 && node poner_icono.mjs \"bin-antivirus/win-unpacked/Nitrit0 Antivirus.exe\"",
-    "clonador": "electron-vite build --config electron.vite.clonador.config.ts && electron-builder --config electron-builder.clonador.json --win portable --x64 && node poner_icono.mjs \"bin-clonador/win-unpacked/Nitrit0 Clonador.exe\"",
-    "limpieza": "electron-vite build --config electron.vite.limpieza.config.ts && electron-builder --config electron-builder.limpieza.json --win portable --x64 && node poner_icono.mjs \"bin-limpieza/win-unpacked/Nitrit0 Limpieza.exe\""
+    "empaquetar:unico": "electron-vite build && electron-vite build --config electron.vite.limpieza.config.ts && electron-builder --win portable --x64 && node poner_icono.mjs \"bin-unico/win-unpacked/Nitrit0 Kit.exe\"",
+    "antivirus": "electron-vite build --config electron.vite.antivirus.config.ts && electron-builder --config electron-builder.antivirus.json --win portable --x64 && node poner_icono.mjs \"bin-antivirus/win-unpacked/Nitrit0 Antivirus.exe\" icono-antivirus.ico",
+    "clonador": "electron-vite build --config electron.vite.clonador.config.ts && electron-builder --config electron-builder.clonador.json --win portable --x64 && node poner_icono.mjs \"bin-clonador/win-unpacked/Nitrit0 Clonador.exe\" icono-clonador.ico",
+    "limpieza": "electron-vite build --config electron.vite.limpieza.config.ts && electron-builder --config electron-builder.limpieza.json --win portable --x64 && node poner_icono.mjs \"bin-limpieza/win-unpacked/Nitrit0 Limpieza.exe\" icono-limpieza.ico"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",
@@ -39,12 +40,16 @@
     "productName": "Nitrit0 Kit",
     "electronVersion": "45.3.1",
     "electronDist": "node_modules/electron/dist",
+    "electronLanguages": ["es", "es-419", "en-US"],
+    "extraMetadata": { "main": "./arranque.cjs" },
     "directories": {
       "output": "bin-unico"
     },
-    "extraResources": [{ "from": "build/icono-256.png", "to": "icono.png" }, { "from": "build/icono.ico", "to": "icono.ico" }],
+    "extraResources": [{ "from": "build/icono-256.png", "to": "icono.png" }, { "from": "build/icono.ico", "to": "icono.ico" }, { "from": "build/icono-limpieza.ico", "to": "icono-limpieza.ico" }, { "from": "build/icono-antivirus.ico", "to": "icono-antivirus.ico" }, { "from": "build/icono-clonador.ico", "to": "icono-clonador.ico" }],
     "files": [
+      "arranque.cjs",
       "out/**",
+      "out-limpieza/**",
       "package.json",
       "!**/node_modules/**"
     ],
@@ -62,7 +67,7 @@
       "signAndEditExecutable": false
     },
     "portable": {
-      "artifactName": "Nitrit0.exe",
+      "artifactName": "Nitrit0_Total_Repair.exe",
       "requestExecutionLevel": "admin"
     }
   }

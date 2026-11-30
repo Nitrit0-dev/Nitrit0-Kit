@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { Confirmar, Medidor, PageHeader, Vacio } from '../../../renderer/src/componentes/Basicos'
+import type { ReactNode } from 'react'
 
 export interface Programa { nombre: string; editor: string; version: string; mb: number; fecha: string; ambito: string; ultimoUso: string }
 type Orden = 'nombre' | 'tamano' | 'uso'
@@ -11,8 +12,8 @@ const fechaIso = (f: string) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.sli
 const SEIS_MESES = 183 * 86400000
 const clave = (p: Programa) => `${p.nombre}|${p.version}|${p.ambito}`
 
-export default function Programas({ lista, admin, ocupado, marcha, salida, alRecargar, alDesinstalar }: {
-  lista: Programa[] | null; admin: boolean; ocupado: boolean; marcha: boolean; salida: string[]; alRecargar: () => void; alDesinstalar: (l: Programa[]) => void
+export default function Programas({ lista, admin, ocupado, marcha, salida, alRecargar, alDesinstalar, nota }: {
+  lista: Programa[] | null; admin: boolean; ocupado: boolean; marcha: boolean; salida: string[]; alRecargar: () => void; alDesinstalar: (l: Programa[]) => void; nota?: ReactNode
 }) {
   const [consulta, setConsulta] = useState('')
   const [orden, setOrden] = useState<Orden>('nombre')
@@ -49,6 +50,7 @@ export default function Programas({ lista, admin, ocupado, marcha, salida, alRec
           <button className="boton" disabled={ocupado} onClick={alRecargar}>Actualizar la lista</button>
           <button className="boton principal-b" disabled={ocupado || !elegidos.length} onClick={() => setConfirmar(true)}>{elegidos.length ? `Desinstalar a fondo (${elegidos.length})` : 'Desinstalar a fondo'}</button>
         </>} />
+      {!marcha && nota}
       {(marcha || salida.length > 0) && (
         <div className="resumen-barra en-bloque" role="status">
           <div className="grande">{marcha ? 'Desinstalando…' : 'Terminado'}{total > 0 && <span className="sub num"> · {marcha ? `programa ${Math.min(hecho + 1, total)} de ${total}` : `${total} programa(s)`}</span>}</div>

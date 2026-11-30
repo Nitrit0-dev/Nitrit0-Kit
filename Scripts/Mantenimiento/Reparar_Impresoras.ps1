@@ -25,6 +25,18 @@ function Show-Impresoras {
 Write-Output "  $($E.Lupa) Impresoras instaladas:"
 [void](Show-Impresoras)
 
+# Impresoras en red: se prueba si contestan en los puertos de impresión (9100 directo, 631 IPP, 515 LPD)
+function Test-Puerto([string]$Equipo, [int]$Puerto) {
+    $c = New-Object Net.Sockets.TcpClient
+    try { $t = $c.ConnectAsync($Equipo, $Puerto); $t.Wait(1500) -and $c.Connected } catch { $false } finally { $c.Close() }
+}
+$puertos = @{}; foreach ($p in @(Get-CimInstance Win32_TCPIPPrinterPort -ErrorAction SilentlyContinue)) { $puertos[$p.Name] = $p.HostAddress }
+foreach ($i in @(Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue | Where-Object { $puertos[$_.PortName] })) {
+    $ip = $puertos[$i.PortName]; $abierto = @(9100, 631, 515 | Where-Object { Test-Puerto $ip $_ } | Select-Object -First 1)
+    if ($abierto.Count) { Write-Output "    $($E.OK) $($i.Name): la impresora contesta en $ip (puerto $($abierto[0]))." }
+    else { Write-Output "    $($E.Aviso) $($i.Name): nadie contesta en $ip. Está apagada, ha cambiado de IP o falla su cable o Wi-Fi: reiniciar la cola no lo arreglará." }
+}
+
 $cola = Join-Path $env:SystemRoot 'System32\spool\PRINTERS'
 $atascados = @(Get-ChildItem -LiteralPath $cola -File -Force -ErrorAction SilentlyContinue).Count
 Write-Output "`n  $($E.Info) Trabajos en la cola: $atascados"

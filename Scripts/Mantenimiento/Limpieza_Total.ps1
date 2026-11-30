@@ -36,7 +36,7 @@ foreach ($p in $pasos) {
     if (-not (Test-Path -LiteralPath $ruta)) { Write-Output "  $($E.Aviso) Falta $($p.S): se salta «$($p.N)»."; $fallos++; continue }
     if ($p.Pregunta -and -not $SoloAnalizar) {
         if ($SinPreguntas) { Write-Output "  $($E.Info) Se salta «$($p.N)» (con -SinPreguntas no se tocan los navegadores)."; continue }
-        if (-not (Confirm-Accion "¿Limpiar también los navegadores?`n`nSe cierran los navegadores abiertos y se borran cachés; en su ventana elegirás si también cookies e historial (eso no se puede recuperar).`n`nNo = se salta este paso." 'Nitrit0 Kit - Limpieza total' -Siempre)) { Write-Output "  $($E.Info) Se salta «$($p.N)»."; continue }
+        if (-not (Confirm-Accion "¿Limpiar también los navegadores?`n`nSe cierran los navegadores abiertos y se borran cachés; en su ventana elegirás si también cookies e historial (eso no se puede recuperar).`n`nNo = se salta este paso." 'Nitrit0 Total Repair - Limpieza total' -Siempre)) { Write-Output "  $($E.Info) Se salta «$($p.N)»."; continue }
     }
     Write-Output "`n  $($E.Cohete) $($p.N)"
     $global:LASTEXITCODE = 0

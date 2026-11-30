@@ -5,8 +5,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { spawn, type ChildProcess } from 'node:child_process'
 import os from 'node:os'
 import { createHash } from 'node:crypto'
+import { abrirApoyo, mostrarApoyo } from '../../main/apoyo'
 
-// «Nitrit0 Limpieza»: segunda interfaz sobre el mismo kit. No tiene lógica propia de borrado: pide a Scripts\Limpieza_Motor.ps1
+// «Nitrit0 Sweep»: segunda interfaz sobre el mismo kit. No tiene lógica propia de borrado: pide a Scripts\Limpieza_Motor.ps1
 // (con huella comprobada) y pinta los eventos JSON que devuelve.
 const dev = !app.isPackaged
 const quitarBom = (t: string) => t.replace(/^﻿/, '')
@@ -90,7 +91,7 @@ function argumentos(op: string, p: { ids?: unknown; tipo?: unknown; id?: unknown
     return ids.length ? `-Accion Limpiar -Ids ${ids.map(q).join(',')}` : null
   }
   if (op === 'InicioCambiar') {
-    if ((p.tipo !== 'registro' && p.tipo !== 'tarea') || typeof p.id !== 'string' || !p.id || p.id.length > 400) return null
+    if ((p.tipo !== 'registro' && p.tipo !== 'tarea' && p.tipo !== 'tienda') || typeof p.id !== 'string' || !p.id || p.id.length > 400) return null
     return `-Accion InicioCambiar -Tipo ${p.tipo} -Id ${q(p.id)} -Activar $${p.activar === true ? 'true' : 'false'}`
   }
   return null
@@ -150,8 +151,8 @@ function ejecutarMotor(op: string, params: Parameters<typeof argumentos>[1]): Pr
 function crearVentana() {
   const t = temaEfectivo(modoTema())
   ventana = new BrowserWindow({
-    width: 1120, height: 760, minWidth: 880, minHeight: 560, backgroundColor: t === 'claro' ? '#FAFAFA' : '#141415', title: 'Nitrit0 Limpieza',
-    icon: app.isPackaged ? join(process.resourcesPath, 'icono.png') : join(__dirname, '../../../build/icono-256.png'),
+    width: 1120, height: 760, minWidth: 880, minHeight: 560, backgroundColor: t === 'claro' ? '#FAFAFA' : '#141415', title: 'Nitrit0 Sweep',
+    icon: app.isPackaged ? join(process.resourcesPath, 'icono-limpieza.ico') : join(__dirname, '../../../build/icono-limpieza.ico'),
     titleBarStyle: 'hidden', titleBarOverlay: { ...colores[t], height: 40 },
     webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true }
   })
@@ -199,7 +200,8 @@ else {
   app.whenReady().then(() => {
     cerrarPermisos()
     handle('motor', (_e, op: string, params: Parameters<typeof argumentos>[1]) => ejecutarMotor(op, params ?? {}))
-    handle('estado', () => ({ tema: modoTema(), kit: raiz, publico: leerJson<{ OcultarPeligro?: boolean }>(join(datos, 'Ajustes.json'), { OcultarPeligro: true }).OcultarPeligro === true }))
+    handle('donar', () => { if (mostrarApoyo(datos)) abrirApoyo() })
+    handle('estado', () => ({ tema: modoTema(), kit: raiz, apoyo: mostrarApoyo(datos), publico: leerJson<{ OcultarPeligro?: boolean }>(join(datos, 'Ajustes.json'), { OcultarPeligro: true }).OcultarPeligro === true }))
     handle('cerrar', () => { matarArbol(marcha?.pid); app.exit(0) })
     handle('cancelarAnalisis', () => { if (!marcha || !SE_PUEDE_CORTAR.includes(opActual)) return false; cancelado = true; matarArbol(marcha.pid); return true })
     crearVentana()

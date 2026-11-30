@@ -94,7 +94,7 @@ do {
     $resultados.Add([pscustomobject]@{ Puerto = $puerto; Unidad = $sel.Letra; Escritura = $m.Escritura; Lectura = $m.Lectura; Veredicto = $veredicto })
     Write-Log "Prueba_Puertos_USB puerto $puerto $($sel.Letra): escritura $($m.Escritura) MB/s, lectura $($m.Lectura) MB/s"
     $otro = $false
-    if (-not $SinPreguntas -and -not $Unidad) { $otro = [bool](Confirm-Accion "Puerto $puerto medido: lectura $($m.Lectura) MB/s ($veredicto).`n`n¿Quieres probar otro puerto? Cambia el dispositivo de puerto, espera a que Windows lo reconozca y pulsa Sí." 'Nitrit0 Kit' -Siempre) }
+    if (-not $SinPreguntas -and -not $Unidad) { $otro = [bool](Confirm-Accion "Puerto $puerto medido: lectura $($m.Lectura) MB/s ($veredicto).`n`n¿Quieres probar otro puerto? Cambia el dispositivo de puerto, espera a que Windows lo reconozca y pulsa Sí." 'Nitrit0 Total Repair' -Siempre) }
 } while ($otro)
 
 if (-not $resultados.Count) { Exit-Kit 'Cancelado' 'No se ha medido nada.' }

@@ -66,7 +66,7 @@ try {
     Write-Output "  $($E.Info) Para volver atrás:  Reparar_Red.ps1 -RestaurarRed `"$bk`""
     Write-Log "Reparar_Red: copia en $bk"
 } catch {
-    if (-not (Confirm-Accion "No se pudo guardar la copia de la configuración de red ($($_.Exception.Message)).`n`nSi tenías una IP fija, no se podrá reponer sola. ¿Sigues igualmente?" 'Nitrit0 Kit' -Siempre)) { Exit-Kit 'Cancelado' 'Cancelado: no se ha cambiado nada.' }
+    if (-not (Confirm-Accion "No se pudo guardar la copia de la configuración de red ($($_.Exception.Message)).`n`nSi tenías una IP fija, no se podrá reponer sola. ¿Sigues igualmente?" 'Nitrit0 Total Repair' -Siempre)) { Exit-Kit 'Cancelado' 'Cancelado: no se ha cambiado nada.' }
 }
 
 # ---------------------------------------------------------------- Reparar, paso a paso

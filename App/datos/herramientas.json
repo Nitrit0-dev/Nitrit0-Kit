@@ -1,5 +1,5 @@
 ﻿{
-    "generado":  "2026-11-24T15:08:26",
+    "generado":  "2026-11-30T22:37:28",
     "paginas":  {
                     "Comprobar":  [
                                       "Resumen y salud",
@@ -587,7 +587,7 @@
                           "ayuda":  null
                       },
                       {
-                          "id":  "MemTest86 (USB)",
+                          "id":  "Abrir_MemTest86.ps1",
                           "titulo":  "MemTest86 (USB)",
                           "descripcion":  "Crea un pendrive autoarrancable con MemTest86 (borra el USB) para diagnóstico fuera de Windows.",
                           "categoria":  "Memoria",
@@ -596,18 +596,16 @@
                           "oculta":  false,
                           "peligro":  true,
                           "publicoOk":  false,
-                          "tipo":  "exe",
-                          "exe":  {
-                                      "x64":  "Memoria\\memtest86-usb\\imageUSB.exe"
-                                  },
-                          "script":  null,
+                          "tipo":  "script",
+                          "exe":  null,
+                          "script":  "Abrir_MemTest86.ps1",
                           "accion":  null,
                           "run":  null,
                           "runArgs":  null,
                           "cmd":  null,
                           "html":  null,
                           "uri":  null,
-                          "timeout":  null,
+                          "timeout":  14400,
                           "ayuda":  null
                       },
                       {
@@ -1973,6 +1971,28 @@
                           "ayuda":  "Mira si hay adaptador Bluetooth y si tiene driver, el estado de los servicios de Bluetooth y cuántos dispositivos hay emparejados. Si algo está mal y aceptas (o usas -Reparar), pone el servicio en inicio manual y lo arranca y reinicia el adaptador (lo desactiva y lo activa). No borra emparejamientos ni toca drivers. Lo que cambia queda registrado y se deshace desde «Deshacer cambios». Con -SoloAnalizar solo mira."
                       },
                       {
+                          "id":  "Buscar_Duplicados.ps1",
+                          "titulo":  "Buscar archivos duplicados",
+                          "descripcion":  "Falta espacio y hay fotos, vídeos o descargas repetidas: dice qué archivos son idénticos y cuánto ocupan de más, sin borrar nada.",
+                          "categoria":  "Diagnóstico",
+                          "pagina":  "Comprobar",
+                          "grupo":  "Discos y memoria",
+                          "oculta":  false,
+                          "peligro":  false,
+                          "publicoOk":  false,
+                          "tipo":  "script",
+                          "exe":  null,
+                          "script":  "Mantenimiento\\Buscar_Duplicados.ps1",
+                          "accion":  null,
+                          "run":  null,
+                          "runArgs":  null,
+                          "cmd":  null,
+                          "html":  null,
+                          "uri":  null,
+                          "timeout":  7200,
+                          "ayuda":  "CUÁNDO USARLO: cuando el disco se llena con copias de las mismas fotos, vídeos o instaladores.\r\nCompara el contenido, no el nombre. Busca en las carpetas personales o en la que elijas. No borra ni mueve nada: deja un informe con las rutas para decidir a mano.\r\nNo entra en Windows, en los programas ni en AppData, y no abre los archivos que solo están en la nube."
+                      },
+                      {
                           "id":  "Cambiar_IP.ps1",
                           "titulo":  "Cambiar IP",
                           "descripcion":  "Pon IP fija o DHCP, cambia el DNS, guarda perfiles de IP rápidos y activa, desactiva o renueva un adaptador de red.",
@@ -2036,7 +2056,7 @@
                           "html":  null,
                           "uri":  null,
                           "timeout":  43200,
-                          "ayuda":  "Elige origen y destino; empieza en modo simulación (enseña el plan y no cambia nada). Al clonar de verdad BORRA ENTERO el disco destino y exige escribir la confirmación. Nunca deja elegir el disco de Windows en marcha ni el del kit. El origen no se modifica. Copia Windows con DISM desde una instantánea (VSS) usando una imagen temporal en otro disco con sitio libre. Solo discos GPT/UEFI, no dinámicos. Si había BitLocker, el destino queda sin cifrar. Después de clonar, desconecta el disco antiguo antes de arrancar con el nuevo."
+                          "ayuda":  "Elige origen y destino; empieza en modo simulación (enseña el plan y no cambia nada). Al clonar de verdad BORRA ENTERO el disco destino y exige escribir la confirmación. Nunca deja elegir el disco de Windows en marcha ni el del kit. El origen no se modifica. Copia Windows con DISM desde una instantánea (VSS) usando una imagen temporal en otro disco con sitio libre. Solo discos GPT/UEFI, no dinámicos. Mientras clona usa una copia de tu plan de energía sin suspensión de USB, de discos ni del equipo, y al terminar vuelve al de antes. Si un disco se suelta a mitad, espera 15 minutos a que vuelva el mismo y sigue. Si había BitLocker, el destino queda sin cifrar. Después de clonar, desconecta el disco antiguo antes de arrancar con el nuevo."
                       },
                       {
                           "id":  "Componentes_Kit.ps1",
@@ -2124,7 +2144,7 @@
                           "html":  null,
                           "uri":  null,
                           "timeout":  14400,
-                          "ayuda":  "Te pide la carpeta de destino y comprueba que haya espacio. Usa robocopy con reintentos y deja un registro (robocopy.log) junto a la copia."
+                          "ayuda":  "Te pide la carpeta de destino y comprueba que haya espacio. Cada carpeta se copia desde donde esté, aunque se haya movido a OneDrive o a otro disco. Si es de otro usuario, mejor con su sesión iniciada. Usa robocopy con reintentos y deja un registro (robocopy.log) junto a la copia."
                       },
                       {
                           "id":  "Copia_Drivers.ps1",
@@ -2542,7 +2562,7 @@
                           "html":  null,
                           "uri":  null,
                           "timeout":  5400,
-                          "ayuda":  "QUÉ HACE: abre una ventana donde marcas qué programas instalar. Usa winget (máx. 15 min por programa) y, si falla, descarga el instalador oficial y comprueba su firma digital. WinRAR se instala en modo de prueba, salvo que el pack lleve licencia (solo el pack personal). AnyDesk no se instala con arranque automático. Todo queda en Datos\\Logs."
+                          "ayuda":  "QUÉ HACE: abre una ventana donde marcas qué programas instalar. Usa winget (máx. 15 min por programa) y, si falla o no está (Windows LTSC), descarga el instalador oficial y comprueba su firma digital o su huella SHA-256. WinRAR se instala en modo de prueba, salvo que el pack lleve licencia (solo el pack personal). AnyDesk no se instala con arranque automático. Todo queda en Datos\\Logs."
                       },
                       {
                           "id":  "Instalar_Driver_Catalogo.ps1",
@@ -2850,7 +2870,7 @@
                           "html":  null,
                           "uri":  null,
                           "timeout":  1800,
-                          "ayuda":  "QUÉ HACE: abre una ventana para elegir el modo. Todo lo que cambia el registro, los servicios o el plan de energía se guarda en Salidas\\Optimizador_Respaldo_*.json y se puede deshacer con el modo Revertir.\r\n- Analizar: solo diagnostica y recomienda.\r\n- Fluidez: sin transparencias ni animaciones pesadas, sin apps en segundo plano ni anuncios, Edge sin precarga, y el Explorador no adivina el tipo de carpeta al abrirla.\r\n- Juego: plan de Máximo rendimiento, HAGS, GameDVR fuera y prioridad multimedia.\r\n- Normal: plan equilibrado y reparto multimedia por defecto.\r\n- Privacidad: sin contenido patrocinado, Cortana, publicidad, Copilot/Recall, telemetría al mínimo, ubicación desactivada por directiva (Encontrar mi dispositivo y Mapas no localizarán el equipo) ni sincronización forzada.\r\n- Limpieza: temporales, caché de Windows Update y navegadores, y papelera.\r\n- Arranque: permite desmarcar programas que arrancan con Windows.\r\n- PERFILES (elige cómo quieres el equipo; cada uno junta varios modos y se revierte de una vez): Juego = Fluidez + Juego + Energía + Red; Trabajo = Normal + Energía + Privacidad + comodidad (rutas largas, sin aviso de Teclas especiales, «Finalizar tarea» en la barra); Tranquilo = Normal + Fluidez + Privacidad.\r\n- Red: sin limitación de red multimedia, Wi-Fi a máximo rendimiento (en portátil solo con corriente) y ratón sin aceleración.\r\n- Energía: desactiva el inicio rápido, la suspensión selectiva de USB (en portátil solo con corriente) y el retraso al arrancar apps. No toca la hibernación.\r\n- Revertir: elige un respaldo y deja todo como estaba."
+                          "ayuda":  "QUÉ HACE: abre una ventana para elegir el modo. Todo lo que cambia el registro, los servicios o el plan de energía se guarda en Salidas\\Optimizador_Respaldo_*.json y se puede deshacer con el modo Revertir.\r\n- Analizar: solo diagnostica y recomienda.\r\n- Fluidez: sin transparencias ni animaciones pesadas, sin apps en segundo plano ni anuncios, Edge sin precarga, y el Explorador no adivina el tipo de carpeta al abrirla.\r\n- Juego: plan de Máximo rendimiento, HAGS, GameDVR fuera y prioridad multimedia. En procesadores Ryzen X3D usa el plan Equilibrado y no toca GameDVR.\r\n- Normal: plan equilibrado y reparto multimedia por defecto.\r\n- Privacidad: sin contenido patrocinado, Cortana, publicidad, Copilot/Recall, telemetría al mínimo, ubicación desactivada por directiva (Encontrar mi dispositivo y Mapas no localizarán el equipo) ni sincronización forzada.\r\n- Limpieza: temporales, caché de Windows Update y navegadores, y papelera.\r\n- Arranque: permite desmarcar programas que arrancan con Windows.\r\n- PERFILES (elige cómo quieres el equipo; cada uno junta varios modos y se revierte de una vez): Juego = Fluidez + Juego + Energía + Red; Trabajo = Normal + Energía + Privacidad + comodidad (rutas largas, sin aviso de Teclas especiales, «Finalizar tarea» en la barra); Tranquilo = Normal + Fluidez + Privacidad.\r\n- Red: sin limitación de red multimedia, Wi-Fi a máximo rendimiento (en portátil solo con corriente) y ratón sin aceleración.\r\n- Energía: desactiva el inicio rápido, la suspensión selectiva de USB (en portátil solo con corriente) y el retraso al arrancar apps. No toca la hibernación.\r\n- Revertir: elige un respaldo y deja todo como estaba."
                       },
                       {
                           "id":  "Optimizar_Rendimiento.ps1",
@@ -3627,8 +3647,8 @@
                           "titulo":  "Sello de recepción y entrega",
                           "descripcion":  "Anota el estado del equipo al recibirlo (series, cuentas, administradores, certificados, programas) y al entregarlo dice qué ha cambiado.",
                           "categoria":  "Diagnóstico",
-                          "pagina":  "Comprobar",
-                          "grupo":  "Resumen y salud",
+                          "pagina":  "Preparar equipo",
+                          "grupo":  "Entrega",
                           "oculta":  false,
                           "peligro":  false,
                           "publicoOk":  false,

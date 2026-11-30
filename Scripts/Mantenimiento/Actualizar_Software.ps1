@@ -15,7 +15,7 @@ Write-Output "  $($E.Cohete) ACTUALIZADOR DE SOFTWARE (WINGET)"
 Write-Output "========================================================"
 
 $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
-if (-not $winget) { Write-Output "  $($E.Error) winget no está disponible en este equipo (instala «App Installer» desde la Microsoft Store)."; exit 1 }
+if (-not $winget) { Write-Output "  $($E.Error) winget no está disponible en este equipo. Se instala con «App Installer» desde la Microsoft Store o, donde no hay Tienda (Windows LTSC), desde https://github.com/microsoft/winget-cli/releases. «Instalar apps básicas» funciona sin él."; exit 1 }
 if (-not (Test-Internet)) { Write-Output "  $($E.Error) Sin conexión a Internet."; exit 1 }
 
 Write-Output "  $($E.Refresh) Actualizando el catálogo (máx. 2 min)…"

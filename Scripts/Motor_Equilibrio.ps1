@@ -299,7 +299,7 @@ function Get-AnalisisConfig {
 
     # --- Energía
     $plan = (powercfg /getactivescheme 2>$null) -join ' '
-    $enBateria = $false; try { $bat = Get-CimInstance Win32_Battery; if ($bat -and $bat.BatteryStatus -eq 1) { $enBateria = $true } } catch { }
+    $enBateria = $false; try { $bat = Get-CimInstance Win32_Battery; if ($bat -and $bat.BatteryStatus -in 1, 4, 5) { $enBateria = $true } } catch { }
     if ($plan -match 'a1841308') { Add-H 'Sistema' 'Aviso' 'Plan de energía en «Economizador»' 'Limita la frecuencia de la CPU y baja el rendimiento.' $plan 'Cambia a «Equilibrado» o «Alto rendimiento» en Configuración > Sistema > Energía.' }
     elseif ($enBateria) { Add-H 'Sistema' 'Info' 'Portátil funcionando con batería' 'Con batería Windows y el fabricante reducen la potencia de CPU y GPU.' $plan 'Conecta el cargador para medir el rendimiento real.' }
     else { Add-H 'Sistema' 'OK' 'Plan de energía sin límites' 'El plan activo no recorta el rendimiento.' $plan }

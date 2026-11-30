@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { ChevronRight, FileText, HardDrive, ListChecks, Package, SlidersHorizontal, Stethoscope, Wrench } from 'lucide-react'
-import { PageHeader } from '../componentes/Basicos'
+import { ChevronRight, HardDrive, ListChecks, Package, SlidersHorizontal, Wrench } from 'lucide-react'
+import Portada from '../componentes/Portada'
 import { PerfilTarjetas } from '../componentes/PerfilUso'
 import { usaEjecutor, verbo, type Elemento, type IdPerfil } from '../tipos'
 
@@ -11,21 +11,20 @@ interface Tarjeta { id: string; titulo: string; texto: string; icono: ReactNode;
  * Portada del modo técnico: lo que se hace a diario, con una frase cada cosa, sin guía paso a paso (el «Arreglar mi equipo» guiado es del modo sencillo).
  * Las tarjetas llevan a herramientas y pantallas que ya existen. Solo aparece lo que se puede usar.
  */
-export default function Tareas({ instalada, hayInstalacion, puedeInstalar, memoriaAuto, alInstalar, alQuitarInstalacion, alMemoria, alMemoriaAuto, perfil, arranque, alPerfil, alArranque, elementos, favoritas, ocupado, totalHerramientas, alLanzar, alDiagnostico, alCombos, alAjustes, alHerramientas, alEntrega }: {
+export default function Tareas({ alReiniciar, alLimpiar, alArreglar, alNuevo, instalada, hayInstalacion, puedeInstalar, memoriaAuto, alInstalar, alQuitarInstalacion, alMemoria, alMemoriaAuto, perfil, arranque, alPerfil, alArranque, elementos, favoritas, ocupado, totalHerramientas, alLanzar, alDiagnostico, alCombos, alAjustes, alHerramientas, alEntrega }: {
+  alReiniciar: () => void; alLimpiar: () => void; alArreglar: () => void; alNuevo: () => void
   instalada: boolean; hayInstalacion: boolean; puedeInstalar: boolean; memoriaAuto: boolean; alInstalar: () => void; alQuitarInstalacion: () => void; alMemoria: () => void; alMemoriaAuto: (on: boolean) => void
   perfil: IdPerfil | null; arranque: boolean; alPerfil: (id: IdPerfil) => void; alArranque: (on: boolean) => void
   elementos: Elemento[]; favoritas: string[]; ocupado: boolean; totalHerramientas: number
   alLanzar: (e: Elemento) => void; alDiagnostico: () => void; alCombos: () => void; alAjustes: () => void; alHerramientas: () => void; alEntrega: () => void
 }) {
   const porId = (id: string) => elementos.find((e) => e.id === id && e.soportado && e.disponible)
-  const quitar = porId('Desinstalar_Bloatware_Win11.ps1'), espacio = porId('Analizar_Espacio_Disco.ps1'), entrega = porId('Informe_Entrega.ps1')
+  const quitar = porId('Desinstalar_Bloatware_Win11.ps1'), espacio = porId('Analizar_Espacio_Disco.ps1')
   const favs = favoritas.map((t) => elementos.find((e) => e.titulo === t)).filter((e): e is Elemento => !!e && e.soportado && e.disponible)
 
   const pequenas: Tarjeta[] = [
-    { id: 'diagnostico', titulo: 'Diagnóstico', texto: 'Las pruebas del equipo una a una, con resultado y qué hacer.', icono: <Stethoscope size={20} strokeWidth={1.75} />, alPulsar: alDiagnostico },
     ...(quitar ? [{ id: 'quitar', titulo: 'Quitar programas de fábrica', texto: 'Lo que viene con Windows y no se usa. Antes de quitar nada se crea un punto de restauración.', icono: <Package size={20} strokeWidth={1.75} />, alPulsar: () => alLanzar(quitar), apagada: ocupado && usaEjecutor(quitar) }] : []),
     ...(espacio ? [{ id: 'espacio', titulo: 'Espacio en disco', texto: 'Qué ocupa más y qué se puede borrar sin riesgo.', icono: <HardDrive size={20} strokeWidth={1.75} />, alPulsar: () => alLanzar(espacio), apagada: ocupado && usaEjecutor(espacio) }] : []),
-    ...(entrega ? [{ id: 'entrega', titulo: 'Informe para el cliente', texto: 'Lo que se ha hecho y cómo ha quedado, listo para imprimir.', icono: <FileText size={20} strokeWidth={1.75} />, alPulsar: alEntrega, apagada: ocupado }] : []),
     { id: 'ajustes', titulo: 'Ajustes de Windows', texto: 'Cómo está cada ajuste ahora y cuál recomendamos. Todo se puede deshacer.', icono: <SlidersHorizontal size={20} strokeWidth={1.75} />, alPulsar: alAjustes },
     { id: 'combos', titulo: 'Combos de mantenimiento', texto: 'Varios pasos seguidos con una sola confirmación previa.', icono: <ListChecks size={20} strokeWidth={1.75} />, alPulsar: alCombos },
     { id: 'herramientas', titulo: 'Todas las herramientas', texto: `${totalHerramientas} herramientas con buscador, filtros y favoritas.`, icono: <Wrench size={20} strokeWidth={1.75} />, alPulsar: alHerramientas }
@@ -41,11 +40,12 @@ export default function Tareas({ instalada, hayInstalacion, puedeInstalar, memor
 
   return (
     <div className="pagina">
-      <PageHeader titulo="¿Qué quieres hacer hoy?" subtitulo="Lo que se usa a diario, con una frase cada cosa." />
+      <Portada elementos={elementos} ocupado={ocupado} alLanzar={alLanzar} alDiagnostico={alDiagnostico} alReiniciar={alReiniciar} alLimpiar={alLimpiar} alArreglar={alArreglar} alNuevo={alNuevo} alEntrega={alEntrega} />
       {ocupado && <p className="aviso-txt">Hay otra cosa en marcha: lo que usa el ejecutor espera a que termine.</p>}
       <section className="bloque" aria-label="Modo del equipo">
         <h2>Modo del equipo</h2>
         <PerfilTarjetas actual={perfil} ocupado={ocupado} alElegir={alPerfil} />
+        <div className="caja-equipo">
         <div className="arranque-fila">
           <span className="sub-linea"><b>En este equipo</b> · {instalada ? 'Instalada en Archivos de programa (icono junto al reloj)' : hayInstalacion ? 'Copia instalada en Archivos de programa' : 'Instalar copia ligera (menú Inicio e icono junto al reloj)'}</span>
           <div className="arranque-controles">
@@ -59,6 +59,7 @@ export default function Tareas({ instalada, hayInstalacion, puedeInstalar, memor
             <button className="interruptor" role="switch" aria-label="Liberar memoria sola cuando la RAM pase del 90 %" aria-checked={memoriaAuto} onClick={() => alMemoriaAuto(!memoriaAuto)}><span className="texto">Sola al 90 %</span><span className="pista" /></button>
             <button className="boton" onClick={alMemoria}>Liberar memoria ahora</button>
           </div>
+        </div>
         </div>
       </section>
       <div className="tarjetas" role="group" aria-label="Más tareas">{pequenas.map(tarjeta)}</div>

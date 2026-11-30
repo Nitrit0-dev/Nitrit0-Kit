@@ -23,6 +23,17 @@ Write-Host "=================================================================" -
 Write-Host "   TELEMETRÍA DE RED: ROUTER LOCAL VS OPERADORA + JITTER + DNS   " -ForegroundColor Cyan
 Write-Host "=================================================================" -ForegroundColor Cyan
 
+# Wi-Fi: señal y norma. netsh traduce sus rótulos, así que solo se busca el porcentaje y el «802.11…», iguales en cualquier idioma
+$Wifi = ''; $Senal = $null
+if (@(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -eq 9 }).Count) {
+    $net = @(& "$env:SystemRoot\System32\netsh.exe" wlan show interfaces 2>$null) -join "`n"   # idioma-ok
+    if ($net -match '(\d{1,3})\s?%') { $Senal = [int]$Matches[1] }
+    $norma = if ($net -match '802\.11\w+') { $Matches[0] } else { '' }
+    if ($null -ne $Senal) { $Wifi = "Wi-Fi $norma con $Senal % de señal$(if ($Senal -lt 50) { ': es poca, acércate al router o usa cable' })".Replace('  ', ' ') }
+    else { $Wifi = 'Conectado por Wi-Fi (Windows no dio la señal; en Windows 11 puede hacer falta activar la ubicación).' }
+    Write-Host "  $Wifi" -ForegroundColor Yellow
+}
+
 # 1. Detectar Puerta de Enlace (Router local)
 $Gateway = (Get-NetRoute -DestinationPrefix "0.0.0.0/0" | Sort-Object RouteMetric | Select-Object -First 1).NextHop
 if (-not $Gateway) { Write-Host "  AVISO: este equipo no tiene puerta de enlace (ruta por defecto): no hay router al que medir." -ForegroundColor Yellow; $Gateway = "(sin puerta de enlace)" }   # antes se medía un router inventado (192.168.1.1)
@@ -117,6 +128,18 @@ $FilasDnsHtml = ($ResultadosDNS | ForEach-Object {
     "<tr><td><b>$($_.Proveedor)</b></td><td>$($_.Servidor)</td><td><b>$(if ($_.TiempoMs -ge 9999) { 'Sin respuesta' } else { "$($_.TiempoMs) ms" })</b></td></tr>"
 }) -join "`n"
 
+# Historial: para enseñar el antes y el después de tocar el router, el cable o el DNS. 999 significa sin respuesta.
+$Antes = @(Add-Medida 'latencia' @{ router = $ResRouter.MediaMs; perdidaRouter = $ResRouter.PerdidaPct; internet = $ResCloudflare.MediaMs; jitter = $ResCloudflare.JitterMs; perdida = $ResCloudflare.PerdidaPct; dns = $ResultadosDNS[0].TiempoMs })
+$Ms = { param($v) if ([double]$v -eq 999 -or [double]$v -ge 9999) { 'Sin respuesta' } else { "$v ms" } }
+$Medidas = @($Antes | Select-Object -Last 9) + [pscustomobject]@{ fecha = (Get-Date -Format 's'); router = $ResRouter.MediaMs; perdidaRouter = $ResRouter.PerdidaPct; internet = $ResCloudflare.MediaMs; jitter = $ResCloudflare.JitterMs; perdida = $ResCloudflare.PerdidaPct; dns = $ResultadosDNS[0].TiempoMs }
+$FilasHistHtml = (@($Medidas) | ForEach-Object {
+    "<tr><td><b>$(([datetime]$_.fecha).ToString('dd/MM/yyyy HH:mm'))</b></td><td>$(& $Ms $_.router) · $($_.perdidaRouter)%</td><td>$(& $Ms $_.internet) · $($_.perdida)%</td><td>$(& $Ms $_.jitter)</td><td>$(& $Ms $_.dns)</td></tr>"
+}) -join "`n"
+if ($Antes.Count) {
+    $U = $Antes[-1]
+    Write-Host ("      Antes ({0}): Internet {1}, jitter {2}, pérdida {3}%  ->  ahora {4}, {5}, {6}%" -f ([datetime]$U.fecha).ToString('dd/MM/yyyy HH:mm'), (& $Ms $U.internet), (& $Ms $U.jitter), $U.perdida, (& $Ms $ResCloudflare.MediaMs), (& $Ms $ResCloudflare.JitterMs), $ResCloudflare.PerdidaPct)
+}
+
 $Html = @"
 <!doctype html>
 <html lang="es">
@@ -141,7 +164,7 @@ $Html = @"
   <h1>KIT NITRIT0 · Diagnóstico Comparativo de Red (Wi-Fi Local vs Operadora + Jitter)</h1>
 </header>
 <div class="container">
-  <div class="veredicto">$DiagnosticoRed</div>
+  <div class="veredicto">$DiagnosticoRed$(if ($Wifi) { "<br><br>$Wifi" })</div>
   <div class="card">
     <h2>1. Prueba de Estabilidad (15 muestras por tramo)</h2>
     <table>
@@ -154,6 +177,13 @@ $Html = @"
     <table>
       <thead><tr><th>Proveedor DNS</th><th>IP Primaria</th><th>Tiempo de Resolución</th></tr></thead>
       <tbody>$FilasDnsHtml</tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>3. Mediciones de este equipo (la última es la de ahora)</h2>
+    <table>
+      <thead><tr><th>Cuándo</th><th>Router: latencia · pérdida</th><th>Internet: latencia · pérdida</th><th>Jitter</th><th>Mejor DNS</th></tr></thead>
+      <tbody>$FilasHistHtml</tbody>
     </table>
   </div>
 </div>

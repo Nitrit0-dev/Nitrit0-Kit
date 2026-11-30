@@ -1,6 +1,6 @@
 ﻿KIT NITRIT0 - LÉEME
 ===================
-Abre "Nitrit0.exe" (pide permisos de administrador). Si no arranca en un equipo, queda el lanzador clásico de emergencia: "Scripts\Iniciar (sin exe).bat".
+Abre "Nitrit0_Total_Repair.exe" (pide permisos de administrador). Si no arranca en un equipo, queda el lanzador clásico de emergencia: "Scripts\Iniciar (sin exe).bat".
 
 Carpetas
   Apps\     Herramientas portables (CPU, Disco, Memoria...), Librerias\. El pack público no lleva licencias ni claves de producto; el personal sí (Licencias\ y Office).

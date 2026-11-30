@@ -1,7 +1,7 @@
 ﻿# =====================================================================
-#  Crear_Release_Limpieza.ps1 - Paquete suelto «Nitrit0 Limpieza» para una Release de GitHub, con su SHA-256 (Nitrit0)
-#  Parte del pack Lite ya construido (Crear_Packs.ps1 -Lite) y copia SOLO lo que necesita la app de limpieza:
-#    Nitrit0_Limpieza.exe + App\MotorLimpieza + Datos (kit.id, Integridad.json, Ajustes.json) + los 4 scripts que usa
+#  Crear_Release_Limpieza.ps1 - Paquete suelto «Nitrit0 Sweep» para una Release de GitHub, con su SHA-256 (Nitrit0)
+#  Parte del pack Lite ya construido (Crear_Packs.ps1 -Lite) y de la app compilada aparte (cd App; npm run limpieza), y copia SOLO lo que necesita:
+#    Nitrit0_Sweep.exe + App\MotorLimpieza + Datos (kit.id, Integridad.json, Ajustes.json) + los 4 scripts que usa
 #    (Comun.ps1, Limpieza_Motor.ps1, Desinstalar_Total.ps1, Limpiar_Registro_Huerfano.ps1).
 #  Antes de comprimir hace una prueba real del motor en la carpeta resultante (Analizar = solo mide, no borra nada).
 #  Genera en <Destino>: Nitrit0_Limpieza_v<versión>.7z y .sha256.txt. No sube nada.
@@ -18,14 +18,24 @@ $sz = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
 if (-not $sz) { foreach ($c in "$env:ProgramFiles\7-Zip\7z.exe", "${env:ProgramFiles(x86)}\7-Zip\7z.exe") { if (Test-Path -LiteralPath $c) { $sz = $c; break } } }
 if (-not $sz) { throw 'Falta 7-Zip (7z.exe). Instálalo desde https://www.7-zip.org' }
 
-$archivos = 'Nitrit0_Limpieza.exe', 'Datos\kit.id', 'Datos\Integridad.json', 'Datos\Ajustes.json', 'Scripts\Comun.ps1', 'Scripts\Limpieza_Motor.ps1', 'Scripts\Mantenimiento\Desinstalar_Total.ps1', 'Scripts\Mantenimiento\Limpiar_Registro_Huerfano.ps1'
-foreach ($a in $archivos + 'App\MotorLimpieza\Nitrit0 Limpieza.exe') { if (-not (Test-Path -LiteralPath (Join-Path $Carpeta $a))) { throw "Falta $a en $Carpeta. Genera antes el pack: Scripts\Crear_Packs.ps1 -Lite" } }
+$archivos = 'Nitrit0_Sweep.exe', 'Datos\kit.id', 'Datos\Integridad.json', 'Datos\Ajustes.json', 'Scripts\Comun.ps1', 'Scripts\Limpieza_Motor.ps1', 'Scripts\Mantenimiento\Desinstalar_Total.ps1', 'Scripts\Mantenimiento\Limpiar_Registro_Huerfano.ps1'
+$motor = Join-Path $raiz 'App\bin-limpieza\win-unpacked'
+if (-not (Test-Path -LiteralPath (Join-Path $motor 'Nitrit0 Limpieza.exe'))) { throw "Falta $motor. Compila antes la app: cd App; npm run limpieza" }
+foreach ($a in $archivos) { if ($a -ne 'Nitrit0_Sweep.exe' -and -not (Test-Path -LiteralPath (Join-Path $Carpeta $a))) { throw "Falta $a en $Carpeta. Genera antes el pack: Scripts\Crear_Packs.ps1 -Lite" } }
 
 New-Item -ItemType Directory -Force $Destino | Out-Null
 $tmp = Join-Path $Destino "_limpieza_v$Version"; if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
 $pk = Join-Path $tmp 'Nitrit0_Limpieza'; New-Item -ItemType Directory -Force $pk | Out-Null
-foreach ($a in $archivos) { $d = Join-Path $pk $a; New-Item -ItemType Directory -Force (Split-Path -Parent $d) | Out-Null; Copy-Item -LiteralPath (Join-Path $Carpeta $a) -Destination $d -Force }
-Copy-Item -LiteralPath (Join-Path $Carpeta 'App\MotorLimpieza') -Destination (Join-Path $pk 'App\MotorLimpieza') -Recurse -Force
+foreach ($a in $archivos) { if ($a -eq 'Nitrit0_Sweep.exe') { continue }; $d = Join-Path $pk $a; New-Item -ItemType Directory -Force (Split-Path -Parent $d) | Out-Null; Copy-Item -LiteralPath (Join-Path $Carpeta $a) -Destination $d -Force }
+New-Item -ItemType Directory -Force (Join-Path $pk 'App') | Out-Null
+Copy-Item -LiteralPath $motor -Destination (Join-Path $pk 'App\MotorLimpieza') -Recurse -Force
+& (Join-Path $PSScriptRoot 'Crear_Lanzador.ps1') -Salida (Join-Path $pk 'Nitrit0_Sweep.exe') -Destino 'App\MotorLimpieza\Nitrit0 Limpieza.exe' -Titulo 'Nitrit0 Sweep' -Icono 'icono-limpieza.ico' | Out-Null
+# Las huellas del lanzador y del motor son las de este paquete, no las del pack Lite
+$rutaInt = Join-Path $pk 'Datos\Integridad.json'
+$lista = Get-Content -LiteralPath $rutaInt -Raw -Encoding UTF8 | ConvertFrom-Json
+$lista = @($lista | Where-Object { $_.R -notlike 'App\Motor*' -and $_.R -ne 'Nitrit0_Sweep.exe' })
+foreach ($r in 'Nitrit0_Sweep.exe', 'App\MotorLimpieza\Nitrit0 Limpieza.exe', 'App\MotorLimpieza\resources\app.asar') { $p = Join-Path $pk $r; $lista += [pscustomobject]@{ R = $r; L = (Get-Item -LiteralPath $p).Length; H = (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash } }
+[IO.File]::WriteAllText($rutaInt, (ConvertTo-Json -InputObject $lista -Compress), (New-Object Text.UTF8Encoding($true)))
 
 $leeme = @'
 NITRIT0 LIMPIEZA - LÉEME
@@ -36,7 +46,7 @@ Qué es
 
 Cómo se usa
   1. Descomprime esta carpeta entera donde quieras (no hace falta instalar).
-  2. Abre "Nitrit0_Limpieza.exe". Pide permisos de administrador porque limpia zonas del sistema.
+  2. Abre "Nitrit0_Sweep.exe". Pide permisos de administrador porque limpia zonas del sistema.
   3. Windows puede avisar de «editor desconocido» (SmartScreen): el programa no está firmado.
      Comprueba que el SHA-256 del .7z coincide con el publicado en la Release antes de abrirlo.
 
@@ -67,7 +77,7 @@ if ($LASTEXITCODE -ne 0) { throw "7-Zip falló (código $LASTEXITCODE)" }
 $a7 = Get-Item -LiteralPath "$base.7z"
 if ($a7.Length -gt 1900MB) { throw 'El .7z pasa de 1,9 GB: GitHub admite 2 GB por archivo.' }
 $huellas = "$base.sha256.txt"
-$l = @("Nitrit0 Limpieza v$Version - SHA-256 ($(Get-Date -Format 'yyyy-MM-dd'))", 'Comprueba con: Get-FileHash <archivo> -Algorithm SHA256', ('{0}  {1}' -f (Get-FileHash -LiteralPath $a7.FullName -Algorithm SHA256).Hash.ToLower(), $a7.Name))
+$l = @("Nitrit0 Sweep v$Version - SHA-256 ($(Get-Date -Format 'yyyy-MM-dd'))", 'Comprueba con: Get-FileHash <archivo> -Algorithm SHA256', ('{0}  {1}' -f (Get-FileHash -LiteralPath $a7.FullName -Algorithm SHA256).Hash.ToLower(), $a7.Name))
 [IO.File]::WriteAllText($huellas, ($l -join "`r`n") + "`r`n", (New-Object Text.UTF8Encoding($false)))
 Remove-Item -LiteralPath $tmp -Recurse -Force
 Write-Host "`nListo en $Destino" -ForegroundColor Green

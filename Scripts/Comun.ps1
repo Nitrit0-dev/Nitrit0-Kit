@@ -65,14 +65,18 @@ function Exit-Kit([ValidateSet('Ok', 'Error', 'Cancelado')][string]$Resultado = 
 function Write-Progreso([int]$Actual, [int]$Total, [string]$Texto = '') {
     if ($env:NIT_APP) { Write-Host ('##PROGRESO##' + (@{ a = $Actual; t = $Total; x = $Texto } | ConvertTo-Json -Compress)) }
 }
+# La herramienta terminó bien pero no hizo el trabajo (o no puede comprobarlo): la app no lo da por hecho en «Equipo nuevo».
+function Write-SinCambios { if ($env:NIT_APP) { Write-Host '##SINCAMBIOS##' } }
 # Windows tiene cambios que solo se completan al reiniciar (servicing, actualizaciones). No cuenta PendingFileRenameOperations: lo ponen hasta instaladores corrientes
 function Test-ReinicioPendiente {
     (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')
 }
+# Descargando la batería: 1 (descargando), 4 (baja) y 5 (crítica). Mirar solo el 1 dejaba pasar justo los casos peores.
+function Test-EnBateria { try { [bool](@(Get-CimInstance -ClassName Win32_Battery -ErrorAction Stop) | Where-Object { $_.BatteryStatus -in 1, 4, 5 }) } catch { $false } }
 # Antes de operaciones largas que dejan el equipo a medias si se cortan: portátil con batería o reinicio pendiente. Avisa y deja decidir; si la persona dice que no, sale como cancelado.
 function Confirm-EquipoListo([string]$Operacion = 'esta operación') {
     $a = New-Object Collections.Generic.List[string]
-    try { $b = @(Get-CimInstance -ClassName Win32_Battery -ErrorAction Stop); if ($b.Count -and $b[0].BatteryStatus -eq 1) { $a.Add('el portátil va con batería: conecta el cargador') } } catch { }
+    if (Test-EnBateria) { $a.Add('el portátil va con batería: conecta el cargador') }
     if (Test-ReinicioPendiente) { $a.Add('hay un reinicio pendiente de Windows') }
     if (-not $a.Count) { return }
     $t = "Antes de $Operacion ten en cuenta que $($a -join ' y ')."
@@ -108,7 +112,7 @@ function Show-Marcables([string]$Titulo, [string]$Subtitulo, [object[]]$Items, [
     , @($lv.CheckedItems | ForEach-Object { $_.Tag })
 }
 # Pregunta Sí/No antes de una acción que borra o reinicia cosas. Sin ventana (revisión automática, -SinPreguntas) sigue adelante porque ya se confirmó antes.
-function Confirm-Accion([string]$Texto, [string]$Titulo = 'Nitrit0 Kit', [switch]$Siempre) {
+function Confirm-Accion([string]$Texto, [string]$Titulo = 'Nitrit0 Total Repair', [switch]$Siempre) {
     # NIT_AUTO / NIT_SIN_PREGUNTAS solo los pone la revisión automática (la app y Ejecutor las quitan al lanzar una herramienta suelta).
     # -Siempre: para lo IRREVERSIBLE (vaciar la cuarentena, quitar Windows.old…): ningún modo automático ni de pruebas puede aceptarlo por la persona.
     if (-not $Siempre -and ($env:NIT_AUTO -or $env:NIT_SIN_PREGUNTAS)) { return $true }
@@ -139,7 +143,7 @@ function Test-ScriptAutorizado([string]$Ruta) {
 }
 # Extensiones de Apps\ que llevan huella SHA-256 (el resto de recursos pesados solo se comprueba por tamaño).
 function Test-HuellaRequerida([string]$Rel) {
-    ($Rel -like 'Scripts\*') -or ($Rel -like 'App\datos\*') -or ($Rel -eq 'Nitrit0.exe') -or ($Rel -eq 'Nitrit0_Limpieza.exe') -or ($Rel -eq 'Nitrit0_Antivirus.exe') -or ($Rel -eq 'Nitrit0_Clonador.exe') -or (($Rel -like 'Apps\*') -and ([IO.Path]::GetExtension($Rel) -in '.exe', '.dll', '.sys', '.msi', '.ps1', '.bat', '.cmd', '.vbs', '.js'))
+    ($Rel -like 'Scripts\*') -or ($Rel -like 'App\datos\*') -or ($Rel -eq 'Nitrit0_Total_Repair.exe') -or ($Rel -eq 'Nitrit0_Sweep.exe') -or ($Rel -eq 'Nitrit0_Verdict.exe') -or ($Rel -eq 'Nitrit0_Disk.exe') -or (($Rel -like 'Apps\*') -and ([IO.Path]::GetExtension($Rel) -in '.exe', '.dll', '.sys', '.msi', '.ps1', '.bat', '.cmd', '.vbs', '.js'))
 }
 
 # ---------------------------------------------------------------------
@@ -286,18 +290,32 @@ function Copy-AlCache([string]$Ruta) {
 function Stop-Arbol([int]$ProcId) { try { & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /PID $ProcId /T /F 2>&1 | Out-Null } catch { } }
 
 # Devuelve @{ Codigo; TiempoAgotado; Salida }. Muestra un latido cada $LatidoSeg s con la última línea útil de la salida.
-function Invoke-Proceso([string]$Ruta, [string]$Argumentos = '', [int]$TimeoutSeg = 600, [string]$Etiqueta = 'Proceso', [int]$LatidoSeg = 20, [switch]$MostrarSalida) {
+function Invoke-Proceso([string]$Ruta, [string]$Argumentos = '', [int]$TimeoutSeg = 600, [string]$Etiqueta = 'Proceso', [int]$LatidoSeg = 20, [switch]$MostrarSalida, [scriptblock]$Cortar, [switch]$Avance) {
     $so = Join-Path $env:TEMP ("nit_so_{0}.txt" -f [guid]::NewGuid().ToString('N')); $se = $so + '.err'
     $res = [pscustomobject]@{ Codigo = -9998; TiempoAgotado = $false; Salida = ''; Error = '' }
     try {
         $sp = @{ FilePath = $Ruta; PassThru = $true; WindowStyle = 'Hidden'; RedirectStandardOutput = $so; RedirectStandardError = $se }
         if ($Argumentos) { $sp.ArgumentList = $Argumentos }
         $p = Start-Process @sp
-        $t0 = Get-Date; $ult = 0
+        $t0 = Get-Date; $ult = 0; $visto = 0; $mal = 0; $marca = -2; $pctVisto = ''
         Write-Log "$Etiqueta iniciado (PID $($p.Id), máx. $TimeoutSeg s): $Ruta $Argumentos"
         while (-not $p.HasExited) {
             $seg = [int]((Get-Date) - $t0).TotalSeconds
             if ($seg -ge $TimeoutSeg) { Stop-Arbol $p.Id; $res.TiempoAgotado = $true; $res.Codigo = -9999; Write-Host "  $($Global:E.Aviso) $Etiqueta superó el tiempo máximo ($TimeoutSeg s) y se canceló."; Write-Log "$Etiqueta cancelado por tiempo máximo ($TimeoutSeg s)" 'ERROR'; break }
+            # $Cortar: quien llama sabe si ya no tiene sentido seguir (un disco soltado). Dos veces seguidas, para no cortar por una lectura fallida suelta
+            if ($Cortar -and $seg - $visto -ge 5) {
+                $visto = $seg; $sobra = $false; try { $sobra = [bool](& $Cortar) } catch { }
+                $mal = if ($sobra) { $mal + 1 } else { 0 }
+                if ($mal -ge 2) { Stop-Arbol $p.Id; $res.Codigo = -9997; Write-Host "  $($Global:E.Aviso) $Etiqueta se ha cortado."; Write-Log "$Etiqueta cortado a petición de quien lo lanzó" 'AVISO'; break }
+            }
+            # -Avance: el último % que lleve escrito el programa, como marca para la barra de Disk (cada 2 s y solo si cambia)
+            if ($Avance -and $env:NIT_TWIN -and $seg - $marca -ge 2) {
+                $marca = $seg
+                try {
+                    $pct = [regex]::Matches(((@(Get-Content -LiteralPath $so -Tail 3 -ErrorAction SilentlyContinue) -join ' ') -replace "`0", ''), '(\d{1,3}(?:[\.,]\d)?)\s*%')
+                    if ($pct.Count) { $v = $pct[$pct.Count - 1].Groups[1].Value -replace ',', '.'; if ($v -ne $pctVisto) { $pctVisto = $v; Write-Host "##AVANCE##$v" } }
+                } catch { }
+            }
             if ($seg - $ult -ge $LatidoSeg) {
                 $ult = $seg; $lin = ''
                 try {
@@ -311,7 +329,7 @@ function Invoke-Proceso([string]$Ruta, [string]$Argumentos = '', [int]$TimeoutSe
             }
             Start-Sleep -Milliseconds 500
         }
-        if (-not $res.TiempoAgotado) { $p.WaitForExit(); $res.Codigo = [int]$p.ExitCode }
+        if (-not $res.TiempoAgotado -and $res.Codigo -ne -9997) { $p.WaitForExit(); $res.Codigo = [int]$p.ExitCode }
         try {
             $outTxt = (((Get-Content -LiteralPath $so -ErrorAction SilentlyContinue) -join "`n") -replace "`0", '')
             $errTxt = (((Get-Content -LiteralPath $se -ErrorAction SilentlyContinue) -join "`n") -replace "`0", '')   # lo que la herramienta cuenta por stderr (el motivo de un fallo) ya no se pierde
@@ -368,6 +386,59 @@ function Get-Descarga([string]$Url, [string]$Destino, [int]$TimeoutSeg = 300, [i
 function Open-Informe([string]$Ruta) {
     if ($env:NIT_APP) { Write-Output "##INFORME##$Ruta"; return }
     try { Start-Process $Ruta } catch { }
+}
+# Historial de medidas de este equipo (red…): guarda las 50 últimas y devuelve las anteriores, de la más antigua a la más reciente.
+function Add-Medida([string]$Tipo, [hashtable]$Valores) {
+    $f = Join-Path (Get-CarpetaSalida 'Historial_Red') ("{0}_{1}.json" -f ($env:COMPUTERNAME -replace '[^\w\-]', '_'), $Tipo)
+    $antes = @()
+    if (Test-Path -LiteralPath $f) {
+        try { $j = Get-Content -LiteralPath $f -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop; $antes = @($j | Where-Object { $_.fecha }) }
+        catch { Write-Log "Historial de medidas ilegible, se aparta: $f" 'AVISO'; Move-Item -LiteralPath $f -Destination "$f.mal" -Force -ErrorAction SilentlyContinue }
+    }
+    $todas = @(@($antes) + [pscustomobject](@{ fecha = (Get-Date -Format 's') } + $Valores) | Select-Object -Last 50)
+    try { [IO.File]::WriteAllText($f, (ConvertTo-Json -InputObject $todas -Depth 3), (New-Object Text.UTF8Encoding($true))) } catch { Write-Log "No se pudo guardar el historial de medidas: $($_.Exception.Message)" 'AVISO' }
+    $antes
+}
+# Carpetas personales de un perfil allí donde estén de verdad (OneDrive u otro disco las mueven). Los nombres del registro no se traducen.
+# Leido = $false: no se pudo mirar (otro usuario con la sesión cerrada) y las rutas son las de siempre dentro del perfil.
+function Get-CarpetasUsuario([string]$Perfil = $env:USERPROFILE, [string]$Clave) {
+    $Perfil = $Perfil.TrimEnd('\')
+    $sub = 'Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
+    if (-not $Clave) {
+        if ($Perfil -eq "$env:USERPROFILE".TrimEnd('\')) { $Clave = "HKCU:\$sub" }
+        else {
+            $p = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList' -ErrorAction SilentlyContinue | Where-Object { "$($_.GetValue('ProfileImagePath'))".TrimEnd('\') -eq $Perfil } | Select-Object -First 1
+            if ($p) { $Clave = "Registry::HKEY_USERS\$($p.PSChildName)\$sub" }
+        }
+    }
+    $k = if ($Clave) { Get-Item -LiteralPath $Clave -ErrorAction SilentlyContinue }
+    $nombres = [ordered]@{ Desktop = 'Desktop'; Documents = 'Personal'; Pictures = 'My Pictures'; Videos = 'My Video'; Music = 'My Music'; Downloads = '{374DE290-123F-4565-9164-39C4925A467B}'; Favorites = 'Favorites' }
+    $r = [ordered]@{ Leido = [bool]$k }
+    foreach ($n in $nombres.Keys) {
+        $v = if ($k) { [string]$k.GetValue($nombres[$n], '', 'DoNotExpandEnvironmentNames') }
+        $v = if ($v) { [Environment]::ExpandEnvironmentVariables(($v -ireplace '%USERPROFILE%', $Perfil.Replace('$', '$$'))) } else { Join-Path $Perfil $n }
+        $r[$n] = if ($v.Length -gt 3) { $v.TrimEnd('\') } else { $v }
+    }
+    $r
+}
+# Tamaño de una carpeta sin entrar en enlaces. No usa Get-ChildItem -Recurse: en PowerShell 5.1 un solo archivo raro
+# (Win32Exception) cortaba el recorrido y la carpeta entera contaba como vacía. SinLeer: carpetas que no se dejaron abrir.
+function Get-TamanoCarpeta([string]$Ruta) {
+    $bytes = [long]0; $sinLeer = 0
+    $pila = New-Object Collections.Generic.Stack[string]; $pila.Push($Ruta)
+    while ($pila.Count) {
+        try {
+            foreach ($i in (New-Object IO.DirectoryInfo($pila.Pop())).GetFileSystemInfos()) {
+                if ($i -is [IO.FileInfo]) { $bytes += $i.Length; continue }
+                # Las carpetas de OneDrive también son puntos de reanálisis: solo se saltan las uniones y los enlaces simbólicos
+                if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                    try { if ((Get-Item -LiteralPath $i.FullName -Force -ErrorAction Stop).LinkType) { continue } } catch { $sinLeer++; continue }   # el fallo de una no corta las demás
+                }
+                $pila.Push($i.FullName)
+            }
+        } catch { $sinLeer++ }
+    }
+    [pscustomobject]@{ Bytes = $bytes; SinLeer = $sinLeer }
 }
 # Pack público = Ajustes.json con OcultarPeligro true. No se mira «Modo» (sencillo/técnico): lo cambia la persona desde la app y no debe mover dónde se guardan los datos.
 function Test-ModoPublico {
@@ -488,6 +559,42 @@ function Save-PageFile {
     } catch { Write-Host "  $($Global:E.Aviso) No se pudo guardar la configuración actual de paginación: no se modificará."; $false }
 }
 function Save-Informativo([string]$Texto, [string]$Detalle = '') { Save-Cambio @{ Tipo = 'Info'; Ruta = $Texto; Nombre = $Detalle } }
+
+# En un Ryzen X3D el plan Equilibrado, el Modo Juego y la Barra de juego deciden en qué núcleos corre el juego: ni se sube el plan ni se quita la grabación
+function Test-CpuX3D([string]$Nombre = (Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1).Name) { $Nombre -match 'X3D' }
+
+# Planes de energía. La salida de powercfg está traducida: solo se sacan los GUID y los índices 0x…, que son iguales en cualquier idioma
+function Get-PlanActivo { $m = [regex]::Match(((& powercfg.exe /getactivescheme) | Out-String), '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'); if ($m.Success) { $m.Value.ToLower() } }
+# Valor con corriente de un ajuste del plan (los dos últimos 0x son CA y CC); $null si el plan no tiene ese ajuste
+function Get-ValorPlan([string]$Plan, [string]$Subgrupo, [string]$Ajuste) {
+    $v = @([regex]::Matches(((& powercfg.exe /query $Plan $Subgrupo $Ajuste) | Out-String), '0x[0-9a-fA-F]{8}') | ForEach-Object { [Convert]::ToInt32($_.Value.Substring(2), 16) })
+    if ($v.Count -ge 2) { $v[$v.Count - 2] }
+}
+function Set-PlanSeguro([string]$Guid) {
+    $prev = Get-PlanActivo; if (-not $prev) { throw 'no se pudo leer el plan de energía actual' }
+    Save-Cambio @{ Tipo = 'PlanActivo'; Previo = $prev }
+    & powercfg.exe /setactive $Guid | Out-Null; if ($LASTEXITCODE -ne 0) { throw "powercfg no pudo activar el plan (código $LASTEXITCODE)" }
+}
+# Cambia solo el valor con corriente: la batería se queda como está
+function Set-ValorPlanSeguro([string]$Subgrupo, [string]$Ajuste, [int]$Valor) {
+    $plan = Get-PlanActivo; if (-not $plan) { throw 'no se pudo leer el plan de energía actual' }
+    $prev = Get-ValorPlan $plan $Subgrupo $Ajuste; if ($null -eq $prev) { throw 'el plan de energía no tiene este ajuste' }
+    Save-Cambio @{ Tipo = 'PlanValor'; Plan = $plan; Subgrupo = $Subgrupo; Ajuste = $Ajuste; Previo = $prev }
+    & powercfg.exe /setacvalueindex $plan $Subgrupo $Ajuste $Valor | Out-Null; if ($LASTEXITCODE -ne 0) { throw "powercfg no pudo cambiar el ajuste (código $LASTEXITCODE)" }
+    & powercfg.exe /setactive $plan | Out-Null
+}
+
+# Si la app está elevada con OTRA cuenta de administrador (el usuario estándar al que un familiar le escribe la contraseña en el aviso de permisos), HKCU es el de esa
+# cuenta y no el de la persona que tiene el escritorio: se avisa y no se cambia nada. En una sesión de escritorio remoto no se comprueba (el usuario de la consola puede ser otro).
+function Get-OtraCuenta {
+    try {
+        if ($env:SESSIONNAME -like 'RDP*') { return @{ otra = $false } }
+        $sesion = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).UserName   # quien tiene la sesión interactiva (DOMINIO\usuario); vacío si nadie
+        $yo = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+        if ($sesion -and ($sesion -ine $yo)) { return @{ otra = $true; proceso = $yo; sesion = $sesion } }
+    } catch { }
+    @{ otra = $false }
+}
 
 # Resuelve la ruta de un programa del kit. Admite comodines en la carpeta (p. ej. 'CPU\cpu-z_*\cpuz_x64.exe'):
 # si hay varias versiones, elige la más nueva (por versión del archivo; si empatan, por fecha). Así, al copiar una versión nueva no hay que tocar nada.

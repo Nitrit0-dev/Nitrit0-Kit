@@ -12,7 +12,7 @@ if (-not (Get-Command Write-Log -ErrorAction SilentlyContinue)) { . (Join-Path (
 $E = $Global:E
 if ($Usuario -notmatch '^[^\\/:*?"<>|]+$' -or $Usuario -match '^\.+$') { Exit-Kit 'Error' "El nombre de usuario «$Usuario» no es válido: no puede llevar rutas ni caracteres especiales." }
 if ($Usuario -ne $env:USERNAME) { Assert-Admin 'restaurar en el perfil de otro usuario' }
-$perfil = Join-Path (Split-Path $env:USERPROFILE -Parent) $Usuario
+$perfil = if ($Usuario -eq $env:USERNAME) { $env:USERPROFILE } else { Join-Path (Split-Path $env:USERPROFILE -Parent) $Usuario }   # la carpeta del perfil no siempre se llama como el usuario
 if (-not (Test-Path -LiteralPath $perfil)) { Exit-Kit 'Error' "No existe el perfil $perfil" }
 if (-not $Origen) {
     Add-Type -AssemblyName System.Windows.Forms
@@ -24,10 +24,42 @@ $carpetas = @('Desktop', 'Documents', 'Pictures', 'Videos', 'Music', 'Downloads'
 if (-not $carpetas) { Exit-Kit 'Error' "En $Origen no hay una copia del kit (faltan Desktop, Documents…). Elige la carpeta Copia_… completa." }
 Write-Output "  $($E.Info) Copia: $Origen"; Write-Output "  $($E.Info) Destino: $perfil"
 $errores = 0
+# Con administrador no se escribe donde diga sin más el registro del usuario (lo puede cambiar él): ni en el sistema, ni en otro perfil, ni a través de enlaces
+function Get-PegaDestino([string]$Ruta) {
+    if ($Ruta -notmatch '^[A-Za-z]:\\') { return 'no es una carpeta de un disco de este equipo' }
+    $d = [IO.Path]::GetFullPath($Ruta).TrimEnd('\') + '\'
+    $mio = [IO.Path]::GetFullPath($perfil).TrimEnd('\') + '\'
+    if (-not $d.StartsWith($mio, [StringComparison]::OrdinalIgnoreCase)) {
+        if ($d -match '~\d') { return 'lleva un nombre corto, que puede esconder otra carpeta' }   # PROGRA~1 se colaría en la comparación
+        foreach ($z in $env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData, (Split-Path $mio -Parent) | Where-Object { $_ }) {
+            $z = $z.TrimEnd('\') + '\'
+            if ($d.StartsWith($z, [StringComparison]::OrdinalIgnoreCase) -or $z.StartsWith($d, [StringComparison]::OrdinalIgnoreCase)) { return 'toca carpetas del sistema o de otro usuario' }
+        }
+    }
+    for ($c = $d.TrimEnd('\'); $c.Length -gt 3; $c = Split-Path $c -Parent) {
+        if ((Get-Item -LiteralPath $c -Force -ErrorAction SilentlyContinue).LinkType -in 'Junction', 'SymbolicLink') { return 'pasa por un enlace a otra carpeta' }
+    }
+}
+$reales = Get-CarpetasUsuario $perfil   # a la carpeta que el usuario ve, aunque esté en OneDrive o en otro disco
+if (-not $reales.Leido) { Write-Output "  $($E.Aviso) No se ha podido mirar dónde guarda $Usuario sus carpetas (su sesión no está abierta): se restaura dentro de su perfil." }
+foreach ($c in $carpetas) { if ($reales[$c] -ne (Join-Path $perfil $c)) { Write-Output "  $($E.Info) $c va a $($reales[$c])" } }
+if (Get-ChildItem -LiteralPath $Origen -Directory -Filter '*_en_perfil' -ErrorAction SilentlyContinue) { Write-Output "  $($E.Info) Las carpetas «_en_perfil» de la copia no se restauran solas: míralas y copia a mano lo que haga falta." }
 foreach ($c in $carpetas) {
+    $pega = if (Test-EsAdmin) { Get-PegaDestino $reales[$c] }
+    if (-not $pega -and (Test-EsAdmin)) {
+        # robocopy sigue los enlaces que encuentre en el destino: se mira cada subcarpeta en la que va a escribir
+        try {
+            $base = (Get-Item -LiteralPath (Join-Path $Origen $c) -Force -ErrorAction Stop).FullName.TrimEnd('\')
+            foreach ($sub in Get-ChildItem -LiteralPath $base -Directory -Recurse -Force -ErrorAction Stop) {
+                $ya = Get-Item -LiteralPath (Join-Path $reales[$c] $sub.FullName.Substring($base.Length + 1)) -Force -ErrorAction SilentlyContinue
+                if ($ya.LinkType -in 'Junction', 'SymbolicLink') { $pega = "dentro hay un enlace a otra carpeta ($($ya.FullName))"; break }
+            }
+        } catch { $pega = "no se ha podido revisar antes de escribir ($($_.Exception.Message))" }
+    }
+    if ($pega) { $errores++; Write-Output "    $($E.Error) $c no se restaura en $($reales[$c]): $pega. Cópiala a mano desde la copia."; continue }
     Write-Output "  $($E.Reloj) $(if ($SoloAnalizar) { 'Analizando' } else { 'Restaurando' }) $c …"
     # /XC /XN /XO: solo copia lo que no existe en el destino, así nunca pisa un archivo del usuario
-    $ra = @((Join-Path $Origen $c), (Join-Path $perfil $c), '/E', '/COPY:DAT', '/XC', '/XN', '/XO', '/R:3', '/W:5', '/MT:4', '/XJ', '/NP', '/NFL', '/NDL')
+    $ra = @((Join-Path $Origen $c), $reales[$c], '/E', '/COPY:DAT', '/XC', '/XN', '/XO', '/R:3', '/W:5', '/MT:4', '/XJ', '/NP', '/NFL', '/NDL')
     if ($SoloAnalizar) { $ra += '/L' }
     $raTxt = ($ra | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join ' '
     try { $r = Invoke-Proceso 'robocopy.exe' $raTxt 7200 "Restaurar $c" 30 } catch { $errores++; Write-Output "    $($E.Error) ${c}: $($_.Exception.Message)"; continue }

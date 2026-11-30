@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import logo from '../../renderer/src/recursos/logo-nitrit0.png'
+import logo from '../../renderer/src/recursos/logo-antivirus.png'
 import { ErrorBoundary, PageHeader, Veredicto } from '../../renderer/src/componentes/Basicos'
 import type { Resultado, ResultadoCarpeta, VT } from '../preload'
+import { BotonApoyo, NotaApoyo } from '../../renderer/src/componentes/Apoyo'
 
-interface Item { id: number; ruta: string; carpeta?: boolean; estado: 'espera' | 'analizando' | 'listo' | 'fallo'; r?: Resultado; c?: ResultadoCarpeta; error?: string }
+interface Item { id: number; ruta: string; nombre?: string; carpeta?: boolean;estado: 'espera' | 'analizando' | 'listo' | 'fallo'; r?: Resultado; c?: ResultadoCarpeta; error?: string }
 
 const nombreDe = (ruta: string) => ruta.split(/[\\/]/).pop() ?? ruta
 const tamano = (b: number) => (b >= 2 ** 30 ? `${(b / 2 ** 30).toFixed(1)} GB` : b >= 2 ** 20 ? `${(b / 2 ** 20).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
@@ -20,6 +21,8 @@ function textoVT(vt: VT): string {
   }
 }
 const textoClam = (r: Resultado) => !r.clam ? '' : r.clam.estado === 'limpio' ? 'ClamAV: sin amenazas.' : r.clam.estado === 'amenaza' ? `ClamAV: amenaza${r.clam.amenaza ? ` (${r.clam.amenaza})` : ''}.` : `ClamAV: ${r.clam.detalle ?? 'no disponible'}`
+type Base = NonNullable<Awaited<ReturnType<typeof window.antivirus.motores>>['clam']>
+const textoBase = (b: Base) => `Base del ${b.fecha}${b.vigencia === 'al-dia' ? ': al día' : b.vigencia === 'atrasada' ? ': hay una más nueva, conviene actualizar' : `, de hace ${b.dias} ${b.dias === 1 ? 'día' : 'días'}. No se ha podido comprobar si es la última (¿sin Internet?)`}.`
 const textoFirma = (r: Resultado) => !r.firma ? '' : r.firma.estado === 'firmado' ? `Firma digital: válida${r.firma.firmante ? ` (${r.firma.firmante})` : ''}.` : r.firma.estado === 'sin-firma' ? 'Firma digital: no lleva.' : r.firma.estado === 'invalida' ? 'Firma digital: NO coincide con el archivo.' : r.firma.estado === 'no-confiable' ? `Firma digital: presente pero Windows no se fía${r.firma.firmante ? ` (${r.firma.firmante})` : ''}.` : 'Firma digital: no se pudo comprobar.'
 const textoVersion = (r: Resultado) => {
   const v = r.version
@@ -41,6 +44,8 @@ export default function App() {
   const [pie, setPie] = useState('')
   const [encima, setEncima] = useState(false)
   const [fase, setFase] = useState('')
+  const [apoyo, setApoyo] = useState(false)
+  const [vacias, setVacias] = useState('')   // carpetas de «lo habitual» sin nada: va junto a los resultados, el pie se pisa al terminar cada una
   const siguiente = useRef(1)
   const activas = useRef(new Set<string>())
   const cola = useRef<Promise<void>>(Promise.resolve())
@@ -49,7 +54,7 @@ export default function App() {
 
   useEffect(() => {
     void window.antivirus.estado().then((e) => {
-      setClave(e.clave); setDefender(e.defender)
+      setClave(e.clave); setDefender(e.defender); setApoyo(e.apoyo)
       if (e.tema !== 'sistema') { setOscuro(e.tema === 'oscuro'); return }
       const mq = window.matchMedia('(prefers-color-scheme: dark)')
       setOscuro(mq.matches)
@@ -61,7 +66,7 @@ export default function App() {
   useEffect(() => window.antivirus.alFase(setFase), [])
   useEffect(() => { document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro' }, [oscuro])
 
-  const revisar = (rutas: string[], sinRuta = 0, carpetas: string[] = []) => {
+  const revisar = (rutas: string[], sinRuta = 0, carpetas: string[] = [], nombres: Record<string, string> = {}) => {
     if (actualizando) { setPie('Espera a que termine la actualización.'); return }
     const vistos = activas.current
     const unicas = rutas.filter((r, i) => !vistos.has(r.toLowerCase()) && rutas.findIndex((o) => o.toLowerCase() === r.toLowerCase()) === i)
@@ -69,7 +74,7 @@ export default function App() {
     const omitidos = sinRuta + (rutas.length - unicas.length) + (unicas.length - lote.length)
     if (omitidos) setPie(`${omitidos} archivo${omitidos === 1 ? '' : 's'} sin revisar (repetidos, ya en cola, más de 50 de golpe o sin ruta en disco: guárdalos primero).`)
     lote.forEach((r) => activas.current.add(r.toLowerCase()))
-    const nuevos = lote.map((ruta) => ({ id: siguiente.current++, ruta, carpeta: carpetas.includes(ruta), estado: 'espera' as const }))
+    const nuevos = lote.map((ruta) => ({ id: siguiente.current++, ruta, nombre: nombres[ruta], carpeta: carpetas.includes(ruta), estado: 'espera' as const }))
     if (!nuevos.length) return
     setItems((a) => [...nuevos, ...a])
     setTimeout(() => document.getElementById('resultados')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)   // la lista queda debajo de la zona de soltar: sin esto parece que no pasa nada
@@ -103,7 +108,17 @@ export default function App() {
     try { const r = await window.antivirus.actualizar(motor); setPie(r.mensaje) } catch (e) { setPie(limpiar(e)) }
     setActualizando(''); cargarMotores()
   }
-  const repetir = (it: Item) => { setItems((a) => a.filter((x) => x.id !== it.id)); revisar([it.ruta], 0, it.carpeta ? [it.ruta] : []) }
+  const repetir = (it: Item) => { setItems((a) => a.filter((x) => x.id !== it.id)); revisar([it.ruta], 0, it.carpeta ? [it.ruta] : [], it.nombre ? { [it.ruta]: it.nombre } : {}) }
+  const revisarHabitual = async () => {
+    try {
+      const todas = await window.antivirus.habituales()
+      const con = todas.filter((c) => !c.vacia)
+      setVacias(todas.filter((c) => c.vacia).map((c) => c.nombre).join(', '))
+      setPie('')
+      const rutas = con.map((c) => c.ruta)
+      revisar(rutas, 0, rutas, Object.fromEntries(con.map((c) => [c.ruta, c.nombre])))
+    } catch (e) { setPie(`No se pudieron localizar las carpetas: ${limpiar(e)}`) }
+  }
   const elegir = async () => { try { revisar(await window.antivirus.elegir()) } catch (e) { setPie(`No se pudo abrir el selector: ${limpiar(e)}`) } }
   const elegirCarpeta = async () => { try { const c = await window.antivirus.elegirCarpeta(); if (c) revisar([c], 0, [c]) } catch (e) { setPie(`No se pudo abrir el selector: ${limpiar(e)}`) } }
   const soltar = async (e: React.DragEvent) => {
@@ -119,15 +134,17 @@ export default function App() {
     else setPie(r === 'formato' ? 'La clave no tiene el formato de VirusTotal (letras y números, sin espacios).' : r === 'sin-kit' ? 'No encuentro la carpeta Datos del kit: la clave no se guarda fuera de él.' : 'No se pudo escribir en Datos (¿pendrive protegido contra escritura?).')
   }
 
+  const donar = () => void window.antivirus.donar()
   const resultados = (
             <section className="bloque" id="resultados" aria-label="Resultados">
               <h2>Resultados</h2>
-              {items.some((x) => x.estado === 'listo' || x.estado === 'fallo') && <div><button className="boton" onClick={() => setItems((a) => a.filter((x) => x.estado === 'espera' || x.estado === 'analizando'))}>Limpiar resultados</button></div>}
+              {items.some((x) => x.estado === 'listo' || x.estado === 'fallo') && <div><button className="boton" onClick={() => { setVacias(''); setItems((a) => a.filter((x) => x.estado === 'espera' || x.estado === 'analizando')) }}>Limpiar resultados</button></div>}
+              {vacias && <p className="nota-vacia">Sin nada que revisar en: {vacias}.</p>}
               {items.length === 0 && <p className="nota-vacia">Todavía no has revisado ningún archivo.</p>}
               <div className="resultados">
                 {items.map((it) => (
                   <div className="resultado" key={it.id}>
-                    <div className="nombre">{nombreDe(it.ruta)}</div>
+                    <div className="nombre">{it.nombre ?? nombreDe(it.ruta)}</div>
                     <div className="sub">{it.ruta}</div>
                     {it.estado === 'espera' && <p className="nota-vacia">En cola…</p>}
                     {it.estado === 'analizando' && <div className="fila-acciones"><p className="nota-vacia" role="status">{fase || 'Analizando… un archivo grande puede tardar un rato.'}</p><button className="boton" onClick={() => { cancelarTodo.current = true; void window.antivirus.cancelar() }}>Cancelar</button></div>}
@@ -166,17 +183,18 @@ export default function App() {
                   </div>
                 ))}
               </div>
+              {apoyo && items.some((x) => x.estado === 'listo') && !items.some((x) => x.estado === 'espera' || x.estado === 'analizando') && <NotaApoyo alPulsar={donar} />}
               <p className="nota-vacia">Ningún análisis garantiza que un archivo esté limpio: «sin amenazas conocidas» solo dice que hoy nadie lo ha marcado.</p>
             </section>
   )
 
   return (
     <div className="app simple">
-      <div className="barra-titulo"><img src={logo} alt="" /><b>Nitrit0 Antivirus</b></div>
+      <div className="barra-titulo"><img src={logo} alt="" /><b>Nitrit0 Verdict</b></div>
       <main className="principal">
         <ErrorBoundary>
           <div className="pagina">
-            <PageHeader titulo="Revisar archivos" subtitulo="Comprueba un archivo con Microsoft Defender y con VirusTotal antes de abrirlo, o una carpeta entera con Defender y ClamAV." comoUsar={['Suelta aquí archivos o carpetas, o pulsa un botón.', 'Espera el veredicto.', 'Si dice «no lo abras», no lo abras.']} />
+            <PageHeader acciones={apoyo && <BotonApoyo alPulsar={donar} />} titulo="Revisar archivos" subtitulo="Comprueba un archivo con Microsoft Defender y con VirusTotal antes de abrirlo, o una carpeta entera con Defender y ClamAV." comoUsar={['Suelta aquí archivos o carpetas, o pulsa un botón.', 'Espera el veredicto.', 'Si dice «no lo abras», no lo abras.']} />
             {items.length > 0 && resultados}
             <section className="bloque" aria-label="Motores de análisis">
               <h2>Motores de análisis</h2>
@@ -191,8 +209,8 @@ export default function App() {
               {motores?.hayClam && (
                 <div className="fila-simple">
                   <div>ClamAV
-                    <div className={motores.clam && motores.clam.dias <= 7 ? 'sub-linea' : 'aviso-txt'}>
-                      {!motores.clam ? 'No se encuentra su base de firmas.' : `Base del ${motores.clam.fecha}${motores.clam.dias > 7 ? `: ${motores.clam.dias} días sin actualizar, conviene actualizar` : ': al día'}.`}
+                    <div className={actualizando === 'clam' || motores.clam?.vigencia === 'al-dia' ? 'sub-linea' : 'aviso-txt'}>
+                      {actualizando === 'clam' ? 'Actualizando la base…' : !motores.clam ? 'No se encuentra su base de firmas.' : textoBase(motores.clam)}
                     </div>
                   </div>
                   <button className="boton" disabled={!!actualizando || items.some((x) => x.estado === 'analizando' || x.estado === 'espera')} onClick={() => void actualizar('clam')}>{actualizando === 'clam' ? 'Actualizando…' : 'Actualizar ClamAV'}</button>
@@ -208,10 +226,13 @@ export default function App() {
               <div className="fila-acciones">
                 <button className="boton principal-b" onClick={() => void elegir()}>Elegir archivos…</button>
                 <button className="boton principal-b" onClick={() => void elegirCarpeta()}>Elegir carpeta…</button>
+                <button className="boton principal-b" onClick={() => void revisarHabitual()}>Revisar lo habitual</button>
               </div>
+              <span>«Lo habitual» son Descargas, Escritorio, temporales y las carpetas de inicio de Windows. Puede tardar un buen rato.</span>
             </div>
             <section className="bloque" aria-label="VirusTotal">
               <h2>VirusTotal {clave ? '· clave guardada' : '· sin clave'}</h2>
+              <p className="nota-vacia">La clave se guarda sin cifrar en la carpeta Datos del kit: si prestas el pendrive, bórrala antes.</p>
               <div className="campo-clave">
                 <input type="password" value={campo} onChange={(e) => setCampo(e.target.value)} placeholder={clave ? 'Pega otra clave para cambiarla (vacío y Guardar la borra)' : 'Pega aquí tu clave de la API de VirusTotal'} aria-label="Clave de la API de VirusTotal" autoComplete="off" spellCheck={false} />
                 <button className="boton" onClick={() => void guardar()} disabled={!campo && !clave}>Guardar</button>

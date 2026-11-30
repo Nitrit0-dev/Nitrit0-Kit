@@ -11,9 +11,9 @@ $lista = foreach ($d in Get-PhysicalDisk) {
     [pscustomobject]@{
         nombre = [string]$d.FriendlyName; tipo = [string]$d.MediaType; bus = [string]$d.BusType; gb = [math]::Round($d.Size / 1GB)
         salud = [string]$d.HealthStatus; estado = [string]$d.OperationalStatus; firmware = [string]$d.FirmwareVersion; letras = $letras
-        temperatura = $(if ($null -ne $c.Temperature) { [int]$c.Temperature } else { $null })
+        temperatura = $(if ($c.Temperature -gt 0) { [int]$c.Temperature } else { $null })   # algunos discos devuelven 0 sin tener el dato
         horas = $(if ($null -ne $c.PowerOnHours) { [int]$c.PowerOnHours } else { $null })
-        desgaste = $(if ($null -ne $c.Wear) { [int]$c.Wear } else { $null })
+        desgaste = $(if ($null -ne $c.Wear -and [string]$d.MediaType -ne 'HDD') { [int]$c.Wear } else { $null })   # el desgaste no existe en un disco mecánico
         erroresLectura = $(if ($null -ne $c.ReadErrorsTotal) { [long]$c.ReadErrorsTotal } else { $null })
         erroresEscritura = $(if ($null -ne $c.WriteErrorsTotal) { [long]$c.WriteErrorsTotal } else { $null })
         arranques = $(if ($null -ne $c.StartStopCycleCount) { [int]$c.StartStopCycleCount } else { $null })

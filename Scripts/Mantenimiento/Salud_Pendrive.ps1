@@ -64,7 +64,7 @@ if ($GenerarIntegridad) {
     Write-Output "  $($E.OK) Guardado en Datos\Integridad.json"
 }
 elseif (Test-Path -LiteralPath $jf) {
-    Write-Output "`n  $($E.Lupa) Comprobando integridad del kit$(if ($Rapido) { ' (modo rápido: sin huellas de Apps)' } elseif (-not $Completa) { ' (huella de Scripts, App y Nitrit0.exe; los ejecutables de Apps de más de 20 MB, por tamaño: usa -Completa para todo)' })…"
+    Write-Output "`n  $($E.Lupa) Comprobando integridad del kit$(if ($Rapido) { ' (modo rápido: sin huellas de Apps)' } elseif (-not $Completa) { ' (huella de Scripts, App y Nitrit0_Total_Repair.exe; los ejecutables de Apps de más de 20 MB, por tamaño: usa -Completa para todo)' })…"
     $ref = Get-Content -LiteralPath $jf -Raw -Encoding UTF8 | ConvertFrom-Json
     $falta = @(); $dif = @()
     foreach ($x in $ref) {

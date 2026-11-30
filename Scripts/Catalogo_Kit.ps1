@@ -24,7 +24,7 @@ $Herramientas = @(
     @{ N='HDDScan';          C='Disco';   D='Diagnóstico S.M.A.R.T. y escaneo de superficie bloque a bloque para HDD y SSD.'; Exe=@{ x64='Disk\HDDScan\HDDScan.exe' } }
     @{ N='TestMem5';         C='Memoria'; D='Prueba intensiva de estabilidad de memoria RAM. Ciérrala cuando complete el ciclo.'; Peligro=$true; Exe=@{ x64='Memoria\TestMem5\TM5.exe' } }
     @{ N='MemTest64';        C='Memoria'; D='Comprobación rápida de errores de direccionamiento y estabilidad en memoria RAM.'; Peligro=$true; Exe=@{ x64='Memoria\MemTest64.exe' } }
-    @{ N='MemTest86 (USB)';  C='Memoria'; D='Crea un pendrive autoarrancable con MemTest86 (borra el USB) para diagnóstico fuera de Windows.'; Peligro=$true; Exe=@{ x64='Memoria\memtest86-usb\imageUSB.exe' } }
+    @{ N='MemTest86 (USB)';  C='Memoria'; D='Crea un pendrive autoarrancable con MemTest86 (borra el USB) para diagnóstico fuera de Windows.'; Peligro=$true; Script='Abrir_MemTest86.ps1'; Timeout=14400 }
     @{ N='FurMark';          C='Estrés';  D='Prueba de estrés térmico extremo para la tarjeta gráfica (GPU). Vigila las temperaturas.'; Peligro=$true; Exe=@{ x64='Stress Test\FurMark_*\FurMark_win64\FurMark_GUI.exe' } }
     @{ N='Prime95';          C='Estrés';  D='Tortura de CPU y controlador de memoria para detectar inestabilidad térmica o de voltaje.'; Peligro=$true; Exe=@{ x64='Stress Test\p95v*\prime95.exe' } }
     @{ N='OCCT';             C='Estrés';  D='Suite profesional de estrés para CPU, GPU, VRAM y fuente de alimentación (PSU).'; Peligro=$true; Exe=@{ x64='Stress Test\OCCT.exe' } }
@@ -120,13 +120,13 @@ $DestinoNombre = @{
     'Quién bloquea un archivo o disco' = 'Nuestras herramientas|Discos y copias'; 'Disco sucio y reinicios pendientes' = 'Nuestras herramientas|Discos y copias'
     'Editor del archivo HOSTS' = 'Nuestras herramientas|Sistema y limpieza'; 'Dispositivos fantasma' = 'Nuestras herramientas|Drivers'; 'Limpieza profunda de Windows' = 'Nuestras herramientas|Discos y copias'; 'Optimizar unidades (TRIM)' = 'Nuestras herramientas|Discos y copias'
     'Informe rápido' = 'Comprobar|Resumen y salud'; 'Batería' = 'Comprobar|Resumen y salud'; 'Energía (60 s)' = 'Comprobar|Resumen y salud'
-    'Analizar espacio en disco' = 'Comprobar|Discos y memoria'; 'Memoria Windows' = 'Comprobar|Discos y memoria'; 'Nitidez de pantalla' = 'Comprobar|Pantalla y periféricos'
+    'Analizar espacio en disco' = 'Comprobar|Discos y memoria'; 'Buscar archivos duplicados' = 'Comprobar|Discos y memoria'; 'Memoria Windows' = 'Comprobar|Discos y memoria'; 'Nitidez de pantalla' = 'Comprobar|Pantalla y periféricos'
     'Latencia de red' = 'Comprobar|Windows y red'; 'Wi-Fi y claves' = 'Comprobar|Windows y red'
     'SFC' = 'Reparar y mantener|Reparar'; 'DISM' = 'Reparar y mantener|Reparar'; 'Comprobar disco' = 'Reparar y mantener|Reparar'; 'Reparar TPM' = 'Reparar y mantener|Reparar'
     'Activar seguridad de Windows' = 'Preparar equipo|Configurar'; 'Personalizar Windows 11' = 'Preparar equipo|Configurar'; 'Control de energía' = 'Preparar equipo|Configurar'
     'Instalar impresora de red' = 'Preparar equipo|Configurar'; 'Quitar bloatware de Windows 11' = 'Preparar equipo|Configurar'; 'Instalar apps básicas' = 'Preparar equipo|Configurar'
     'Actualizar Windows' = 'Preparar equipo|Actualizar'; 'Actualizar programas' = 'Preparar equipo|Actualizar'; 'Actualizar versión de Windows' = 'Preparar equipo|Actualizar'; 'Drivers del fabricante' = 'Preparar equipo|Actualizar'
-    'Preparar para venta' = 'Preparar equipo|Entrega'; 'Informe de entrega' = 'Preparar equipo|Entrega'
+    'Preparar para venta' = 'Preparar equipo|Entrega'; 'Informe de entrega' = 'Preparar equipo|Entrega'; 'Sello de recepción y entrega' = 'Preparar equipo|Entrega'
     'Restablecer Windows Update' = 'Reparar y mantener|Reparar'; 'Reinstalar gráfica' = 'Reparar y mantener|Reparar'; 'Puesta a punto' = 'Reparar y mantener|Limpiar y optimizar'
     'Limpiar temporales' = 'Reparar y mantener|Limpiar y optimizar'; 'Optimizador personal' = 'Reparar y mantener|Limpiar y optimizar'; 'Optimizar rendimiento' = 'Reparar y mantener|Limpiar y optimizar'
     'Gestión de memoria RAM' = 'Reparar y mantener|Limpiar y optimizar'; 'Programas de inicio' = 'Reparar y mantener|Limpiar y optimizar'

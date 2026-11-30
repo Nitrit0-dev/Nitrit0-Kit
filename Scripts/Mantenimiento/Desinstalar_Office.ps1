@@ -560,7 +560,7 @@ try {
     if ($SinMenu) {
         Write-Output $resumen
         # Sin ventana de opciones tampoco había confirmación: -SinMenu desinstalaba Office y borraba carpetas y claves directamente. Solo se salta si es una simulación.
-        if (-not $Simular -and -not (Confirm-Accion "Se va a DESINSTALAR Microsoft Office y limpiar sus restos (carpetas y claves de registro).`n`n¿Continuar?" 'Nitrit0 Kit - Desinstalar Office' -Siempre)) { Exit-Kit 'Cancelado' 'Cancelado: no se ha cambiado nada.' }
+        if (-not $Simular -and -not (Confirm-Accion "Se va a DESINSTALAR Microsoft Office y limpiar sus restos (carpetas y claves de registro).`n`n¿Continuar?" 'Nitrit0 Total Repair - Desinstalar Office' -Siempre)) { Exit-Kit 'Cancelado' 'Cancelado: no se ha cambiado nada.' }
     }
     else {
         $op = Show-OpcionesDesinstalacion -Resumen $resumen -Simulacion ([bool]$Simular) -DatosUsuario ([bool]$IncluirDatosUsuario) -PuntoRestauracion $true

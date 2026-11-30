@@ -113,6 +113,7 @@ if ($instalados | Where-Object { $_.DeviceClass -eq 'DISPLAY' -and $_.DriverProv
 # ---------------------------------------------------------------------
 Write-Output "`n  [2/4] Comparación con el catálogo oficial"
 if (-not ($esHP -or $esLenovo)) {
+    Write-SinCambios   # sin catálogo de la marca el kit no puede comprobar que los drivers queden puestos
     # Marca real: en sobremesas montadas el fabricante del equipo es genérico («System manufacturer»), así que se mira también la placa y la BIOS
     $placa = Get-CimInstance Win32_BaseBoard
     $marcaTxt = "$fab $($placa.Manufacturer) $($bios.Manufacturer)"
@@ -172,8 +173,7 @@ if (-not ($esHP -or $esLenovo)) {
                 if (($r.Codigo -in 0, 500) -and -not $Opt.Consulta -and (& $pregunta 'Dell Command | Update instalará los drivers y la BIOS pendientes sin reiniciar el equipo. ¿Aplicar ahora?')) {
                     # Dell Command | Update puede incluir la BIOS: igual que con HP, no se aplica con el portátil a batería ni sin poder suspender BitLocker (si no, al reiniciar pediría la clave de recuperación)
                     $motivoNo = $null
-                    $batD = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1
-                    if ($batD -and $batD.BatteryStatus -eq 1) { $motivoNo = 'el equipo está con batería: conecta el cargador' }
+                    if (Test-EnBateria) { $motivoNo = 'el equipo está con batería: conecta el cargador' }
                     elseif (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue) {
                         try { $blD = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop; if ($blD.ProtectionStatus -eq 'On') { Suspend-BitLocker -MountPoint $env:SystemDrive -RebootCount 1 -ErrorAction Stop | Out-Null; Write-Output "      $($E.Info) BitLocker suspendido para el próximo reinicio (se reactiva solo)." } }
                         catch { $motivoNo = "no se pudo comprobar o suspender BitLocker ($($_.Exception.Message))" }
@@ -312,6 +312,7 @@ $pend = @($Cola | Sort-Object Orden)
 if ($Opt.Consulta) {
     Write-Output "`n  $($E.Info) Consulta terminada: $($pend.Count) paquete(s) por actualizar y $($conFallo.Count) dispositivo(s) con fallo. No se ha cambiado nada."
     Write-Log "Drivers OEM (consulta): $fab $modelo, pendientes=$($pend.Count), con fallo=$($conFallo.Count)"
+    Write-SinCambios
     exit 0
 }
 
@@ -321,8 +322,7 @@ if ($Opt.Consulta) {
 Assert-Admin 'instalar drivers'   # hasta aquí solo se consultaba; descargar e instalar sin administrador fallaría al final de todo el recorrido
 $hayBios = [bool]($pend | Where-Object { $_.Orden -eq 4 })
 if ($hayBios) {
-    $bat = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($bat -and $bat.BatteryStatus -eq 1) { Write-Output "`n  $($E.Aviso) El equipo está con batería: la BIOS NO se actualiza sin el cargador puesto (si se apaga a medias, la placa queda inservible)."; $pend = @($pend | Where-Object { $_.Orden -ne 4 }); $hayBios = $false }
+    if (Test-EnBateria) { Write-Output "`n  $($E.Aviso) El equipo está con batería: la BIOS NO se actualiza sin el cargador puesto (si se apaga a medias, la placa queda inservible)."; $pend = @($pend | Where-Object { $_.Orden -ne 4 }); $hayBios = $false }
 }
 if ($pend.Count) {
     $txt = "Se van a descargar e instalar, en este orden:`n`n" + (($pend | ForEach-Object { "  · [$($_.Tipo)] $($_.Nombre) $($_.Version)" }) -join "`n") + "`n`nSe crea antes un punto de restauración. La pantalla puede parpadear y la red cortarse unos segundos."

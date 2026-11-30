@@ -142,8 +142,7 @@ for ($i = 0; $i -lt $InstaladasAhora.Count; $i++) {
 }
 
 if ($AEliminar.Count -eq 0) {
-    Write-Output "  $($E.Info) No se marcó ninguna aplicación."
-    return
+    Exit-Kit 'Cancelado' 'No se marcó ninguna aplicación.'
 }
 
 Write-Output "`n========================================================"
@@ -170,3 +169,4 @@ Write-Output "`n========================================================"
 Write-Output "  $($E.OK) LIMPIEZA DE BLOATWARE TERMINADA ($Quitadas eliminadas)"
 Write-Output "  $($E.Info) Se creó un punto de restauración y la lista de apps quitadas está en Datos\Respaldo\Cambios. Para reinstalar una: búscala en Microsoft Store."
 Write-Output "========================================================"
+if ($Quitadas -lt $AEliminar.Count) { exit 1 }

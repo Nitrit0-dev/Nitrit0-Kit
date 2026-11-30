@@ -6,19 +6,24 @@
 @import '@fontsource/ibm-plex-mono/500.css';
 
 :root {
-  --fondo: #141415; --cabecera: #0F0F10; --superficie: #19191B; --superficie-hover: #202022; --borde: #2C2C2F; --borde-suave: #232326;
+  --fondo: #07090D; --cabecera: #07090D; --superficie: #11151B; --superficie-hover: #1A2029; --borde: #252D38; --borde-suave: #1B222B;
+  /* Aire de la portada: luz suave de fondo, tarjetas translúcidas y degradado en lo seleccionado y la acción principal */
+  --vidrio: rgba(255, 255, 255, .045); --acento-grad: linear-gradient(90deg, #22D3EE, #4AA8F5);
+  --luz: radial-gradient(900px 600px at 85% 65%, rgba(34, 150, 238, .2), transparent 70%), radial-gradient(700px 420px at 35% 0%, rgba(34, 211, 238, .11), transparent 70%);
   --texto: #EDEDED; --texto-suave: #A1A1A6; --tenue: #8A8A90;
   --acento: #22D3EE; --texto-acento: #04131D; --acento-suave: rgba(34, 211, 238, .13); --seleccion: rgba(34, 211, 238, .28);
   --ok: #4CC38A; --aviso: #E0A23B; --error: #EE6A6E; --borde-fuerte: #6E6E75;
-  --radio: 10px; --radio-chico: 6px;
+  --radio: 16px; --radio-chico: 10px;
   --fuente: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', Consolas, monospace;
-  --barra-titulo: 40px; --ancho-lateral: 256px; --pie: 32px;
+  --ancho-pagina: 1360px; --barra-titulo: 40px; --ancho-lateral: 256px; --pie: 32px;
   --ease: cubic-bezier(.22, 1, .36, 1);
   color-scheme: dark;
 }
 :root[data-tema='claro'] {
-  --fondo: #FAFAFA; --cabecera: #FFFFFF; --superficie: #FFFFFF; --superficie-hover: #F4F4F5; --borde: #E1E1E5; --borde-suave: #EDEDF0;
+  --fondo: #F6F8FA; --cabecera: #FFFFFF; --superficie: #FFFFFF; --superficie-hover: #EEF2F5; --borde: #DDE2E8; --borde-suave: #E9EDF1;
+  --vidrio: rgba(255, 255, 255, .8); --acento-grad: linear-gradient(90deg, #0B6B86, #1D5FA8);
+  --luz: radial-gradient(900px 600px at 85% 65%, rgba(29, 95, 168, .08), transparent 70%), radial-gradient(700px 420px at 35% 0%, rgba(11, 107, 134, .07), transparent 70%);
   --texto: #171717; --texto-suave: #525252; --tenue: #6B6B72;
   --acento: #0B6B86; --texto-acento: #FFFFFF; --acento-suave: rgba(11, 107, 134, .1); --seleccion: rgba(11, 107, 134, .22);
   --ok: #18744A; --aviso: #8F5A06; --error: #C62F35; --borde-fuerte: #8A8A92;

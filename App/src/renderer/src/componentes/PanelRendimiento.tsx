@@ -4,9 +4,9 @@ import type { Resumen, Tono, Vivo } from '../tipos'
 
 const MUESTRAS = 150   // 5 minutos a una lectura cada 2 s
 const C = 2 * Math.PI * 26
-const tono = (pct: number, [aviso, error]: readonly [number, number]): Tono | undefined => (pct > error ? 'error' : pct > aviso ? 'aviso' : undefined)
-const UMBRAL_USO = [90, 95] as const      // procesador, gráfica y memoria: un pico alto es normal
-const UMBRAL_DISCO = [85, 93] as const   // espacio ocupado: por encima de 85 % ya conviene mirar
+export const tono = (pct: number, [aviso, error]: readonly [number, number]): Tono | undefined => (pct > error ? 'error' : pct > aviso ? 'aviso' : undefined)
+export const UMBRAL_USO = [90, 95] as const      // procesador, gráfica y memoria: un pico alto es normal
+export const UMBRAL_DISCO = [85, 93] as const   // espacio ocupado: por encima de 85 % ya conviene mirar
 
 /** Anillo con el porcentaje dentro. El texto lleva el dato; el color solo refuerza. */
 function Anillo({ pct, etiqueta, umbral = UMBRAL_USO }: { pct: number | null; etiqueta: string; umbral?: readonly [number, number] }) {
@@ -74,6 +74,9 @@ export default function PanelRendimiento({ r, v }: { r: Resumen; v: Vivo | null 
     const dx = 100 / (MUESTRAS - 1), x0 = 100 - (n - 1) * dx   // la curva entra por la derecha, como en un monitor
     return datos.map((d, i) => (d === null ? null : `${(x0 + i * dx).toFixed(2)},${(40 - (Math.max(0, Math.min(100, d)) / 100) * 40).toFixed(2)}`)).filter(Boolean).map((p, i) => `${i ? 'L' : 'M'}${p}`).join(' ')
   }
+  // Relleno bajo la curva del procesador: la misma línea cerrada contra el eje
+  const trazaCpu = traza(hist.cpu)
+  const areaCpu = trazaCpu && `${trazaCpu} L100,40 L${trazaCpu.slice(1, trazaCpu.indexOf(','))},40 Z`
   const resumenGrafica = `Últimos minutos: procesador ${v?.cpu ?? '–'} %, memoria ${ramPct ?? '–'} %${hayGpu && gpu ? `, gráfica ${gpu.uso} %` : ''}.`
 
   return (
@@ -106,6 +109,7 @@ export default function PanelRendimiento({ r, v }: { r: Resumen; v: Vivo | null 
         </div>
         <svg className="rend-curvas" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={resumenGrafica}>
           {[10, 20, 30].map((y) => <line key={y} className="guia" x1="0" x2="100" y1={y} y2={y} />)}
+          <path className="area" d={areaCpu} />
           {SERIES.filter((s) => s.clave !== 'gpu' || hayGpu).map((s) => <path key={s.clave} className={`curva ${s.clave}`} d={traza(hist[s.clave])} strokeDasharray={s.trazo} vectorEffect="non-scaling-stroke" />)}
         </svg>
         <div className="rend-eje" aria-hidden="true"><span>100 %</span><span>50 %</span><span>0 %</span></div>

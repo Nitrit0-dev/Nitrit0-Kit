@@ -5,8 +5,12 @@ import { createReadStream, existsSync, readdirSync, readFileSync, realpathSync, 
 import { execFile, spawn, spawnSync, type ChildProcess, type ExecFileOptions } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import os from 'node:os'
+import { abrirApoyo, mostrarApoyo } from '../../main/apoyo'
+import { carpetasHabituales } from './habituales'
+import { Resolver } from 'node:dns/promises'
+import { baseLocal, publicada, vigencia } from './basesClam'
 
-// «Nitrit0 Antivirus»: revisa archivos con el Defender del propio equipo (solo informa, no borra ni pone en cuarentena)
+// «Nitrit0 Verdict»: revisa archivos con el Defender del propio equipo (solo informa, no borra ni pone en cuarentena)
 // y, si hay clave, pregunta a VirusTotal por la huella SHA-256. El archivo nunca se sube: solo viaja la huella.
 const dev = !app.isPackaged
 const quitarBom = (t: string) => t.replace(/^﻿/, '')
@@ -162,10 +166,18 @@ function huellaMala(ruta: string): string | null {
   manifiesto = null   // regenerar la integridad con la app abierta no obliga a reiniciarla: se relee una vez
   return comprobar()
 }
-const fechaClam = (): { fecha: string; dias: number } | null => {
-  try { const t = readdirSync(dbClam).filter((f) => /\.(cvd|cld)$/i.test(f)).map((f) => statSync(join(dbClam, f)).mtimeMs); if (!t.length) return null; const ms = Math.max(...t); return { fecha: new Date(ms).toLocaleDateString('es-ES'), dias: Math.floor((Date.now() - ms) / 86400000) } } catch { return null }
+// «Al día» solo se dice si la versión local es la que ClamAV publica ahora (misma consulta DNS que hace freshclam; no sale ningún dato)
+async function versionPublicada() {
+  try {
+    const txt = await new Resolver({ timeout: 4000, tries: 2 }).resolveTxt('current.cvd.clamav.net')
+    return publicada(txt[0]?.join('') ?? '')
+  } catch { return null }
 }
-type Clam = { estado: 'limpio' | 'amenaza' | 'error'; amenaza?: string; detalle?: string; hallazgos?: Hallazgo[] }
+async function estadoClam() {
+  const b = baseLocal(dbClam)
+  return b ? { fecha: b.fecha, dias: b.dias, vigencia: vigencia(b, await versionPublicada()) } : null
+}
+type Clam = { estado: 'limpio' | 'amenaza' | 'error'; amenaza?: string; detalle?: string; hallazgos?: Hallazgo[]; parcial?: boolean }
 function escanearClam(ruta: string, carpeta = false): Promise<Clam | null> {
   if (!hayClam()) return Promise.resolve(null)
   const mala = huellaMala(exeClam)
@@ -177,7 +189,8 @@ function escanearClam(ruta: string, carpeta = false): Promise<Clam | null> {
     if (codigo === 0) return ok({ estado: 'limpio' })
     const hallazgos = [...salida.matchAll(/^(.+): (.+) FOUND\s*$/gm)].slice(0, 50).map((m) => ({ motor: 'ClamAV' as const, nombre: m[2], archivo: m[1] }))
     if (codigo === 1 || hallazgos.length) return ok({ estado: 'amenaza', amenaza: hallazgos[0]?.nombre, hallazgos })
-    ok({ estado: 'error', detalle: (err as { killed?: boolean } | null)?.killed ? `ClamAV tardó más de ${minutos} minutos y se cortó.` : carpeta && codigo === 2 ? 'ClamAV terminó con errores (algún archivo no se pudo leer) y no vio amenazas en el resto.' : 'ClamAV no pudo analizarlo.' })
+    const cortado = !!(err as { killed?: boolean } | null)?.killed, parcial = !cortado && carpeta && codigo === 2   // en temporales siempre hay algún archivo en uso
+    ok({ estado: 'error', parcial, detalle: cortado ? `ClamAV tardó más de ${minutos} minutos y se cortó.` : parcial ? 'algún archivo no se pudo leer (suele pasar con los que están en uso) y no vio amenazas en el resto.' : 'ClamAV no pudo analizarlo.' })
   }))
 }
 
@@ -212,7 +225,11 @@ function actualizarMotor(motor: unknown): Promise<{ ok: boolean; mensaje: string
     if (mala) return Promise.resolve({ ok: false, mensaje: `No se ejecuta freshclam.exe: ${mala}. Si lo actualizaste tú, ejecuta Regenerar_Integridad.ps1.` })
     return new Promise((ok) => lanzar(fc, ['--config-file=' + conf, '--datadir=' + dbClam], { windowsHide: true, timeout: 15 * 60 * 1000, maxBuffer: 4 << 20 }, (err) => {
       const codigo = err ? (err as { code?: unknown }).code : 0
-      ok(codigo === 0 ? { ok: true, mensaje: 'ClamAV: base de firmas al día.' } : { ok: false, mensaje: cancelado ? 'Actualización cancelada.' : 'No se pudo actualizar ClamAV: hace falta Internet (o el pendrive no deja escribir).' })
+      if (codigo !== 0) return ok({ ok: false, mensaje: cancelado ? 'Actualización cancelada.' : 'No se pudo actualizar ClamAV: hace falta Internet (o el pendrive no deja escribir).' })
+      // freshclam puede terminar bien sin haber bajado nada (espera impuesta por el servidor): se comprueba lo que ha quedado
+      void estadoClam().then((e) => ok(e?.vigencia === 'al-dia' ? { ok: true, mensaje: 'ClamAV: base de firmas al día.' }
+        : e?.vigencia === 'atrasada' ? { ok: false, mensaje: 'ClamAV ha terminado, pero la base sigue sin ser la última publicada. Prueba dentro de un rato.' }
+        : { ok: true, mensaje: 'ClamAV ha terminado. No se ha podido comprobar si la base es la última.' }))
     }))
   }
   return Promise.reject(new Error('Motor no válido.'))
@@ -366,8 +383,23 @@ async function analizarCarpeta(entrada: unknown): Promise<ResultadoCarpeta> {
     }
     if (defender.estado !== 'limpio' && clam?.estado !== 'limpio') return { ...base, tono: 'aviso', titulo: 'No se ha podido revisar la carpeta', detalle: `${defender.detalle ?? ''} ${clam?.detalle ?? ''}`.trim() }
     const parciales = [defender.estado !== 'limpio' && `Defender: ${defender.detalle}`, clam && clam.estado !== 'limpio' && `ClamAV: ${clam.detalle}`].filter(Boolean).join(' ')
-    return { ...base, tono: parciales ? 'aviso' : 'ok', titulo: parciales ? 'Revisada solo con un motor' : 'Sin amenazas conocidas en la carpeta', detalle: parciales || `${clam ? 'Defender y ClamAV' : 'Defender'} no ven nada. Un archivo concreto que dude puedes revisarlo suelto para consultar también VirusTotal y su firma.` }
+    const aMedias = clam?.parcial && defender.estado === 'limpio'   // los dos han revisado, pero ClamAV no entero
+    return { ...base, tono: parciales ? 'aviso' : 'ok', titulo: aMedias ? 'Sin amenazas, pero quedaron archivos sin leer' : parciales ? 'Revisada solo con un motor' : 'Sin amenazas conocidas en la carpeta', detalle: parciales || `${clam ? 'Defender y ClamAV no ven' : 'Defender no ve'} nada. Si dudas de un archivo concreto, revísalo suelto: así se consultan también VirusTotal y su firma.` }
   } catch (e) { throw new Error(MOTIVOS[(e as NodeJS.ErrnoException).code ?? ''] ?? (e as Error).message) }
+}
+
+// ---------- Lo habitual ----------
+// Donde suele caer lo que se descarga o lo que arranca solo. getPath respeta las carpetas movidas a otra unidad o a OneDrive.
+function habituales() {
+  const inicio = (base: string, hoja: string) => join(base, 'Microsoft', 'Windows', 'Start Menu', 'Programs', hoja)
+  const de = (nombre: string, ruta: () => string) => { try { return [{ nombre, ruta: ruta() }] } catch { return [] } }
+  return carpetasHabituales([
+    ...de('Descargas', () => app.getPath('downloads')),
+    ...de('Escritorio', () => app.getPath('desktop')),
+    ...de('Temporales', () => realpathSync.native(app.getPath('temp'))),   // %TEMP% puede venir en formato corto (USUARI~1)
+    ...de('Inicio de Windows (tu usuario)', () => inicio(app.getPath('appData'), 'Startup')),
+    ...de('Inicio de Windows (todos los usuarios)', () => inicio(process.env.ProgramData ?? 'C:\\ProgramData', 'StartUp'))
+  ])
 }
 
 // ---------- Ventana ----------
@@ -375,8 +407,8 @@ let ventana: BrowserWindow
 function crearVentana() {
   const t = temaEfectivo(modoTema())
   ventana = new BrowserWindow({
-    width: 980, height: 740, minWidth: 720, minHeight: 520, backgroundColor: t === 'claro' ? '#FAFAFA' : '#141415', title: 'Nitrit0 Antivirus',
-    icon: app.isPackaged ? join(process.resourcesPath, 'icono.png') : join(__dirname, '../../../build/icono-256.png'),
+    width: 980, height: 740, minWidth: 720, minHeight: 520, backgroundColor: t === 'claro' ? '#FAFAFA' : '#141415', title: 'Nitrit0 Verdict',
+    icon: app.isPackaged ? join(process.resourcesPath, 'icono-antivirus.ico') : join(__dirname, '../../../build/icono-antivirus.ico'),
     titleBarStyle: 'hidden', titleBarOverlay: { ...colores[t], height: 40 },
     webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true }
   })
@@ -409,7 +441,8 @@ else {
   app.on('second-instance', () => { if (ventana) { if (ventana.isMinimized()) ventana.restore(); ventana.focus() } })
   app.whenReady().then(() => {
     cerrarPermisos()
-    handle('estado', () => ({ tema: modoTema(), clave: !!leerClave(), defender: !!rutaDefender(), clam: hayClam() ? (fechaClam() ?? { fecha: 'sin fecha', dias: 9999 }) : null }))
+    handle('donar', () => { if (mostrarApoyo(datos)) abrirApoyo() })
+    handle('estado', () => ({ apoyo: mostrarApoyo(datos), tema: modoTema(), clave: !!leerClave(), defender: !!rutaDefender(), clam: hayClam() ? (baseLocal(dbClam) ?? { fecha: 'sin fecha', dias: 9999 }) : null }))
     handle('elegir', async () => { const r = await dialog.showOpenDialog(ventana, { title: 'Elige los archivos que quieres revisar', properties: ['openFile', 'multiSelections'] }); return r.canceled ? [] : r.filePaths })
     handle('analizar', async (_e, ruta: unknown) => {
       if (analizando) throw new Error('Ya hay un análisis en marcha.')
@@ -417,13 +450,14 @@ else {
       try { return await analizar(ruta) } finally { analizando = false }
     })
     handle('elegirCarpeta', async () => { const r = await dialog.showOpenDialog(ventana, { title: 'Elige la carpeta que quieres revisar entera', properties: ['openDirectory'] }); return r.canceled ? '' : r.filePaths[0] })
-    handle('esCarpeta', (_e, ruta: unknown) => { try { return typeof ruta === 'string' && isAbsolute(ruta) && statSync(ruta).isDirectory() } catch { return false } })
+    handle('habituales', () => habituales())
+    handle('esCarpeta',(_e, ruta: unknown) => { try { return typeof ruta === 'string' && isAbsolute(ruta) && statSync(ruta).isDirectory() } catch { return false } })
     handle('analizarCarpeta', async (_e, ruta: unknown) => {
       if (analizando) throw new Error('Ya hay un análisis en marcha.')
       analizando = true
       try { return await analizarCarpeta(ruta) } finally { analizando = false }
     })
-    handle('motores', async () => ({ defender: await estadoDefender(), clam: hayClam() ? fechaClam() : null, hayClam: hayClam() }))
+    handle('motores', async () => ({ defender: await estadoDefender(), clam: hayClam() ? await estadoClam() : null, hayClam: hayClam() }))
     handle('actualizar', async (_e, motor: unknown) => {
       if (analizando) throw new Error('Espera a que termine lo que está en marcha.')
       analizando = true; cancelado = false

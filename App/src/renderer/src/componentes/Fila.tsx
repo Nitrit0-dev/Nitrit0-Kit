@@ -1,4 +1,4 @@
-import { AppWindow, FolderOpen, SquareTerminal, Star, Wrench } from 'lucide-react'
+import { AppWindow, ArrowUpRight, FolderOpen, Play, SquareTerminal, Star, Wrench } from 'lucide-react'
 import { usaEjecutor, verbo, type Elemento } from '../tipos'
 import { Sello } from './Basicos'
 
@@ -16,7 +16,7 @@ export function Fila({ e, favorita, alFavorita, alLanzar, ocupado }: {
         {e.icono ? <img src={e.icono} alt="" /> : <Glifo size={19} strokeWidth={1.75} />}
       </div>
       <div>
-        <h3>{e.titulo}{e.peligro && !motivo && <Sello tipo="error" ayuda="Cambia cosas importantes: pide confirmación antes de abrirse.">Avanzado</Sello>}</h3>
+        <h3>{e.titulo}{e.tipo === 'html' && <Sello tipo="acento" ayuda="Prueba propia del kit: se abre dentro de la app.">Integrada</Sello>}{e.peligro && !motivo && <Sello tipo="error" ayuda="Cambia cosas importantes: pide confirmación antes de abrirse.">Avanzado</Sello>}</h3>
         <p title={e.descripcion}>{e.descripcion}</p>
         {e.peligro && !motivo && <div className="nota aviso">Pide confirmación antes de abrirse</div>}
       </div>
@@ -25,7 +25,7 @@ export function Fila({ e, favorita, alFavorita, alLanzar, ocupado }: {
       </button>
       {motivo
         ? <span className="solo-lanzador">{motivo}</span>
-        : <button className="boton" disabled={ocupado && usaEjecutor(e)} onClick={alLanzar} aria-label={`${verbo(e)} ${e.titulo}`}>{verbo(e)}</button>}
+        : <button className="boton" disabled={ocupado && usaEjecutor(e)} onClick={alLanzar} aria-label={`${verbo(e)} ${e.titulo}`}>{verbo(e) === 'Ejecutar' ? <Play size={15} strokeWidth={1.75} aria-hidden="true" /> : e.tipo !== 'html' && <ArrowUpRight size={15} strokeWidth={1.75} aria-hidden="true" />}{verbo(e)}</button>}
     </div>
   )
 }

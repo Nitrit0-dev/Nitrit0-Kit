@@ -1,4 +1,5 @@
 ﻿import { contextBridge, ipcRenderer } from 'electron'
+import type { Marcas } from '../main/equipoNuevo'
 
 const suscribir = <T>(canal: string, cb: (v: T) => void) => {
   const f = (_e: unknown, v: T) => cb(v)
@@ -25,9 +26,17 @@ const api = {
   tema: (t: 'oscuro' | 'claro' | 'sistema') => ipcRenderer.invoke('tema', t),
   favoritos: (lista: string[]) => ipcRenderer.invoke('favoritos', lista),
   lanzar: (id: string) => ipcRenderer.invoke('lanzar', id),
+  abrirLimpieza: () => ipcRenderer.invoke('abrirLimpieza') as Promise<{ ok: boolean; mensaje: string }>,
+  ultimoDiagnostico: () => ipcRenderer.invoke('ultimoDiagnostico') as Promise<number | null>,
+  equipoNuevo: () => ipcRenderer.invoke('equipoNuevo') as Promise<Marcas>,
+  equipoNuevoSaltar: (id: string) => ipcRenderer.invoke('equipoNuevoSaltar', id) as Promise<Marcas>,
+  equipoNuevoReiniciar: () => ipcRenderer.invoke('equipoNuevoReiniciar') as Promise<Marcas>,
   versionWindows: () => ipcRenderer.invoke('versionWindows') as Promise<{ estado: 'al-dia' | 'hay-nueva' | 'error'; titulo?: string }>,
   historialCambios: () => ipcRenderer.invoke('historialCambios') as Promise<{ id: string; nombre: string; fecha: string; cambios: number; deshecho: boolean }[]>,
-  deshacerCambio: (id: string) => ipcRenderer.invoke('deshacerCambio', id) as Promise<{ ok: boolean; mensaje: string }>,
+  deshacerCambio: (id: string, enSitio?: boolean) => ipcRenderer.invoke('deshacerCambio', id, enSitio) as Promise<{ ok: boolean; mensaje: string }>,
+  guiadaLeer: () => ipcRenderer.invoke('guiadaLeer') as Promise<unknown>,
+  guiadaAplicar: (p: { cambios: string[]; programas: string[]; temporales: boolean; punto: boolean }) => ipcRenderer.invoke('guiadaAplicar', p) as Promise<{ ok: boolean; mensaje: string }>,
+  alGuiada: (cb: (v: Record<string, unknown>) => void) => suscribir('ejec:pg', cb),
   abrirAntivirus: () => ipcRenderer.invoke('abrirAntivirus') as Promise<{ ok: boolean; mensaje: string }>,
   pruebaEntrar: () => ipcRenderer.invoke('pruebaEntrar'),
   pruebaSalir: () => ipcRenderer.invoke('pruebaSalir'),
@@ -54,10 +63,11 @@ const api = {
   cola: () => ipcRenderer.invoke('cola'),
   colaQuitar: (id: string) => ipcRenderer.invoke('colaQuitar', id),
   colaVaciar: () => ipcRenderer.invoke('colaVaciar'),
+  alBandeja: (cb: (accion: string) => void) => suscribir('bandeja', cb),
   alCola: (cb: (v: { id: string; titulo: string }[]) => void) => suscribir('ejec:cola', cb),
   abrirInforme: (ruta: string) => ipcRenderer.invoke('abrirInforme', ruta),
   abrirRegistro: (ruta: string) => ipcRenderer.invoke('abrirRegistro', ruta),
-  alIniciar: (cb: (v: { id: string; titulo: string; limite: number; clase: 'script' | 'diagnostico' | 'equilibrio' | 'auto' }) => void) => suscribir('ejec:inicio', cb),
+  alIniciar: (cb: (v: { id: string; titulo: string; limite: number; clase: 'script' | 'diagnostico' | 'equilibrio' | 'auto' | 'guiada' }) => void) => suscribir('ejec:inicio', cb),
   alLlegarLineas: (cb: (v: string[]) => void) => suscribir('ejec:lineas', cb),
   alProgreso: (cb: (v: { actual: number; total: number; texto: string }) => void) => suscribir('ejec:progreso', cb),
   alInforme: (cb: (v: { ruta: string; html: string }) => void) => suscribir('ejec:informe', cb),

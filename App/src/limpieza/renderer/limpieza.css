@@ -1,4 +1,4 @@
-/* Solo lo que «Nitrit0 Limpieza» necesita además de la base visual del kit (tokens.css y componentes.css). */
+/* Solo lo que «Nitrit0 Sweep» necesita además de la base visual del kit (tokens.css y componentes.css). */
 .resumen-barra { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); }
 .resumen-barra .grande { font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
 .resumen-barra .sub { color: var(--texto-suave); font-size: 13px; }
@@ -39,7 +39,7 @@
 .mini-acciones { display: flex; gap: 8px; align-items: center; }
 .con-icono { display: flex; gap: 12px; align-items: center; min-width: 0; }
 .icono-app { width: 28px; height: 28px; flex: none; border-radius: 6px; object-fit: contain; }
-.icono-app.vacio-i { background: var(--superficie-hover); border: 1px solid var(--borde-suave); }
+.icono-app.vacio-i { display: grid; place-items: center; border-radius: 50%; background: var(--superficie-hover); border: 1px solid var(--borde); font-size: 13px; font-weight: 600; color: var(--texto-suave); }
 .fila-i.apagada .icono-app { opacity: .55; }
 /* Aspecto de Windows 11: cada grupo es una tarjeta redondeada, con las filas dentro */
 .grupo { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; padding: 6px 10px 8px; }
@@ -59,3 +59,9 @@
 .buscador.ancho-buscador { min-width: 260px; }
 .fila-i h3, .fila-c h3, .fila-c p { overflow-wrap: anywhere; }
 .fila-i > div, .fila-c > div { min-width: 0; }
+/* Barra de la acción principal, siempre a la vista. bottom negativo: descuenta el margen inferior de .principal */
+.barra-pie { position: sticky; bottom: -44px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 12px 16px; border: 1px solid var(--borde); border-radius: 10px; background: var(--superficie-hover); }
+.fila-i .explica { font-size: 13px; color: var(--texto-suave); margin-top: 1px; }
+.fila-i details { font-size: 12px; color: var(--tenue); margin-top: 2px; }
+.fila-i summary { cursor: pointer; }
+.fila-fin { display: flex; align-items: center; gap: 16px; }

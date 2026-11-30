@@ -1,8 +1,9 @@
 ﻿import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ScanSearch, PackageCheck, Hammer, Usb, Moon, Sun, Monitor, Loader, SquareTerminal, Scale, UserRound, CircleHelp, House, Eraser, ShieldCheck, Type, MonitorCheck, ClipboardCheck, Wrench, Heart } from 'lucide-react'
+import { ScanSearch, PackageCheck, Hammer, Usb, Moon, Sun, Monitor, Loader, SquareTerminal, Scale, UserRound, CircleHelp, House, Eraser, ShieldCheck, Type, MonitorCheck, ClipboardCheck, Wrench, Heart, Undo2 } from 'lucide-react'
 import Inicio from './paginas/Inicio'
 import Tareas from './paginas/Tareas'
 import Ajustes from './paginas/Ajustes'
+import Guiada from './paginas/Guiada'
 import PanelEquipo from './componentes/PanelEquipo'
 import { anotarHito } from './componentes/criatura'
 import { resumenGuardado } from './equipo'
@@ -18,8 +19,10 @@ import RevisionTotal from './paginas/RevisionTotal'
 import { revisionActiva, useRevisionTotal } from './revision'
 import Arreglar from './paginas/Arreglar'
 import Combos from './paginas/Combos'
+import EquipoNuevo from './paginas/EquipoNuevo'
+import HistorialCambios from './componentes/HistorialCambios'
 import { PerfilDialogo } from './componentes/PerfilUso'
-import { AyudaDialogo, Confirmar, EntregaDialogo, ErrorBoundary, FichaDialogo, Solapas } from './componentes/Basicos'
+import { AyudaDialogo, PageHeader, Confirmar, EntregaDialogo, ErrorBoundary, FichaDialogo, Sello, Solapas } from './componentes/Basicos'
 import logo from './recursos/logo-nitrit0.png'
 import { autoNuevo, fichaVacia, usaEjecutor, verbo, type EnCola, type Auto, type AutoDetectado, type AutoLinea, type AutoResultado, type Catalogo, type Dx, type EstadoPaso, type Ejecucion, type Elemento, type Eq, type IdPerfil, type EqAnalisis, type Estado, type Ficha, type PruebaPlan, type Ultima } from './tipos'
 
@@ -80,10 +83,13 @@ export default function App() {
   const oscuro = modoTema === 'sistema' ? sistemaOscuro : modoTema === 'oscuro'
   // Modo sencillo: una sola pantalla de ayuda, sin menú. El técnico pasa al modo técnico con un botón y se recuerda.
   const simple = (estado?.modo ?? 'sencillo') === 'sencillo'
-  // Modo sencillo: cuatro entradas (Inicio, Revisar mi equipo, Arreglarlo y Mi informe, que abre el informe de entrega)
-  const VISTAS_SENCILLAS = ['inicio', 'revision', 'arreglar']
-  const vista = simple ? (VISTAS_SENCILLAS.includes(vistaPedida) ? vistaPedida : 'arreglar') : vistaPedida
+  // Modo sencillo: cinco entradas (Inicio, Revisar mi equipo, Arreglarlo, Puesta a punto y Mi informe, que abre el informe de entrega)
+  const VISTAS_SENCILLAS = ['inicio', 'revision', 'arreglar', 'guiada']
+  const [desdeBandeja, setDesdeBandeja] = useState(false)   // lo pedido desde la bandeja también se ve en modo sencillo
+  const vista = simple ? (VISTAS_SENCILLAS.includes(vistaPedida) || (desdeBandeja && ['diagnostico', 'ejecucion'].includes(vistaPedida)) ? vistaPedida : 'arreglar') : vistaPedida
   const [reinicioPedido, setReinicioPedido] = useState(false)
+  const [guiadaVista, setGuiadaVista] = useState(false)   // una vez abierta se queda montada: cambiar de solapa no pierde las respuestas ni el resultado
+  if (vista === 'guiada' && !guiadaVista) setGuiadaVista(true)
   const [ayudaAbierta, setAyudaAbierta] = useState(false)
   const [perfilCerrado, setPerfilCerrado] = useState(false)
   const [ultima, setUltima] = useState<Ultima | null>(null)
@@ -103,6 +109,7 @@ export default function App() {
       setEjec({ id: a.id, titulo: a.titulo, limite: a.limite, lineas: a.lineas, aviso: null, informe: null, fin: null, t0: a.t0, clase: a.clase })
       void window.kit.cola().then((c: EnCola[]) => setCola(c))
       if (a.clase === 'script' || a.clase === 'auto') setVista('ejecucion')
+      if (a.clase === 'guiada') setVista('guiada')
     })
   }, [cargar])
 
@@ -120,7 +127,7 @@ export default function App() {
         if (v.clase === 'auto') { setAuto({ ...autoNuevo(), combo: esCombo.current }); esCombo.current = false; setPie('Listo'); setReinicioPedido(false); setVista((v) => (v === 'combos' ? 'combos' : 'arreglar')) }
         else if (v.clase === 'diagnostico') { setDx({ modo: 'Rapido', plan: [], resultados: {}, actual: null, fin: null }); if (!revisionActiva.actual) setVista('diagnostico') }   // dentro de la Revisión total el diagnóstico no cambia de pantalla
         else if (v.clase === 'equilibrio') { setEq({ perfil: perfilPedido.current, analisis: null, error: null, trabajando: true }); setVista('equilibrio') }
-        else setVista((actual) => { if (actual !== 'ejecucion') previa.current = actual; return 'ejecucion' })
+        else if (v.clase !== 'guiada') setVista((actual) => { if (actual !== 'ejecucion') previa.current = actual; return 'ejecucion' })   // la guiada enseña su propio avance
       }),
       window.kit.alLlegarLineas((ls) => setEjec((p) => (p ? { ...p, lineas: [...p.lineas, ...ls].slice(-4000) } : p))),
       window.kit.alProgreso((pr) => setEjec((p) => (p ? { ...p, progreso: pr } : p))),
@@ -231,6 +238,15 @@ export default function App() {
     if (!r.ok) setPie(r.mensaje)
   }
   const rt = useRevisionTotal({ dx, elementos: visibles, empezarDx })
+  // Menú de la bandeja: hace lo mismo que los botones. La ref evita que la suscripción se quede con el estado del primer dibujo
+  const deLaBandeja = useRef<(accion: string) => void>(() => {})
+  deLaBandeja.current = (accion) => {
+    setDesdeBandeja(true)
+    if (accion === 'diagnostico') { void empezarDx('Rapido'); return }
+    const e = permitidos.find((x) => x.id === accion)
+    if (e) lanzar(e)
+  }
+  useEffect(() => window.kit.alBandeja((a) => deLaBandeja.current(a)), [])
   const detenerDx = () => setDialogo({ titulo: 'Detener el diagnóstico', texto: 'Se pararán las pruebas en curso. Lo hecho hasta ahora no se guarda en el historial.', textoOk: 'Sí, detener', textoNo: 'Seguir con el diagnóstico', alAceptar: () => { setDialogo(null); void window.kit.cancelar() } })
   const analizarEq = async (perfil: string) => {
     // El estado anterior solo se limpia cuando el proceso confirma que arrancó (evento de inicio): si no acepta, se conserva el análisis que ya había
@@ -289,7 +305,7 @@ export default function App() {
   }
   const refrescarEstado = () => { void window.kit.estado().then((e: Estado) => setEstado(e)) }
   const hacerInstalacion = async () => { setPie('Instalando…'); const r = await window.kit.instalar(); setPie(r.mensaje); refrescarEstado() }
-  const instalar = () => pedir({ titulo: 'Instalar en este equipo', texto: 'Se copia la app (unos 110 MB, sin las herramientas de terceros) a Archivos de programa, se crea el acceso en el menú Inicio y se activa el arranque con Windows con el icono junto al reloj. Se puede quitar desde aquí.', ok: 'Instalar', no: 'Ahora no', alAceptar: () => void hacerInstalacion() })
+  const instalar = () => pedir({ titulo: 'Instalar en este equipo', texto: 'Se copia la app (unos 110 MB, sin las herramientas de terceros) a Archivos de programa, se crea el acceso en el menú Inicio y se activa el arranque con Windows con el icono junto al reloj. Al terminar se abre la copia instalada y esta ventana se cierra. Se puede quitar desde aquí.', ok: 'Instalar', no: 'Ahora no', alAceptar: () => void hacerInstalacion() })
   const quitarInstalacion = () => pedir({ titulo: 'Quitar la instalación', texto: 'Se borra la copia de Archivos de programa, el acceso del menú Inicio y el arranque con Windows. El pendrive o la carpeta de donde venía no se toca.', ok: 'Quitar', no: 'Ahora no', alAceptar: () => void window.kit.quitarInstalacion().then((r: { mensaje: string }) => { setPie(r.mensaje); refrescarEstado() }) })
   const liberarMemoria = async () => { setPie('Liberando memoria…'); const r = await window.kit.memoria(); setPie(r.mensaje) }
   const cambiarMemoriaAuto = async (on: boolean) => { await window.kit.memoriaAuto(on); refrescarEstado() }
@@ -308,6 +324,7 @@ export default function App() {
   const cambiarModo = () => {
     const m = simple ? 'tecnico' : 'sencillo'
     setEstado((s) => (s ? { ...s, modo: m } : s))
+    if (vistaPedida === 'guiada') setVista('portada')   // la guiada es solo del modo sencillo
     void window.kit.modo(m)
   }
   const reiniciar = () => setDialogo({ titulo: 'Reiniciar el ordenador', texto: 'El ordenador se reiniciará en 30 segundos. Guarda antes lo que tengas abierto.', textoOk: 'Sí, reiniciar', textoNo: 'Ahora no', alAceptar: () => { setDialogo(null); void window.kit.reiniciar().then((r: { ok: boolean; mensaje: string }) => { setPie(r.mensaje); if (r.ok) setReinicioPedido(true) }) } })
@@ -331,7 +348,7 @@ export default function App() {
   const IDS_REVISAR = ['inicio', 'revision', 'diagnostico', 'discos', 'equilibrio']
   // Menú por recorrido: Revisar, Probar, Arreglar (reparar y limpiar), Entregar (abre el informe de entrega)
   const PAGS_LIMPIAR = ['Preparar equipo', 'Reparar y mantener']
-  const IDS_ARREGLAR = ['arreglar', 'combos', ...PAGS_LIMPIAR.map(slug), 'ajustes']
+  const IDS_ARREGLAR = ['arreglar', 'combos', 'nuevo', ...PAGS_LIMPIAR.map(slug), 'ajustes']
   const PAGS_HERR = ['Comprobar', PAGINA_PROPIA]
   const IDS_HERR = PAGS_HERR.map(slug)
   const enRevisar = IDS_REVISAR.includes(vista)
@@ -346,7 +363,7 @@ export default function App() {
 
   return (
     <div className={`app ${simple ? 'simple' : ''}`}>
-      <div className="barra-titulo"><img src={logo} alt="" /><b>Nitrit0 Kit</b></div>
+      <div className="barra-titulo"><img src={logo} alt="" /><b>Nitrit0 Total Repair</b></div>
       {!simple && <nav className="lateral" aria-label="Secciones">
         {nav('portada', 'Inicio', <House size={18} strokeWidth={1.75} />)}
         <hr />
@@ -356,20 +373,26 @@ export default function App() {
         <button className="nav" onClick={() => setEntregaAbierta(true)}><Eraser size={18} strokeWidth={1.75} />Entregar</button>
         <button className="nav" aria-current={enHerr ? 'page' : undefined} onClick={irA(IDS_HERR, 'comprobar')}><Hammer size={18} strokeWidth={1.75} />Herramientas<span className="cuenta num">{visibles.filter((e) => PAGS_HERR.includes(e.pagina)).length}</span></button>
         {paginas.includes('Kit') && nav(slug('Kit'), 'Kit', <Usb size={18} strokeWidth={1.75} />)}
+        {nav('deshacer', 'Deshacer', <Undo2 size={18} strokeWidth={1.75} />)}
         {ejec && (<><hr />{nav('ejecucion', enMarcha ? (cola.length ? `En marcha · ${cola.length} en cola` : 'En marcha') : 'Última ejecución', enMarcha ? <Loader size={18} strokeWidth={1.75} /> : <SquareTerminal size={18} strokeWidth={1.75} />)}</>)}
         <div className="pie-lateral">
-          <PanelEquipo admin={estado?.admin} alVerEstado={() => setVista('inicio')} />
-          {estado && <div className={`nota-admin ${estado.admin ? '' : 'aviso'}`}>{estado.admin ? 'Con permisos de administrador' : 'Sin administrador: algunas herramientas pedirán permiso'}</div>}
+          <div className="fila-equipo">
+            <PanelEquipo admin={estado?.admin} alVerEstado={() => setVista('inicio')} />
+            {estado?.admin && <Sello tipo="acento" ayuda="Con permisos de administrador">Admin</Sello>}
+          </div>
+          {estado && !estado.admin && <div className="nota-admin aviso">Sin administrador: algunas herramientas pedirán permiso</div>}
           {estado && !estado.admin && <button className="nav" disabled={enMarcha} onClick={() => { setPie('Pidiendo permiso de administrador…'); window.kit.elevar().then((r) => setPie(r.mensaje)).catch(() => setPie('No se pudo pedir el permiso de administrador.')) }}><ShieldCheck size={18} strokeWidth={1.75} />Elevar permisos</button>}
-          <button className="nav" onClick={() => setAyudaAbierta(true)}><CircleHelp size={18} strokeWidth={1.75} />Ayuda<span className="cuenta num">F1</span></button>
           <button className="nav" onClick={cambiarModo}><UserRound size={18} strokeWidth={1.75} />Modo sencillo</button>
-          {estado?.ocultarPeligro && <button className="nav" onClick={() => void window.kit.donar()}><Heart size={18} strokeWidth={1.75} />Apoyar el proyecto</button>}
+          <div className="iconos">
           <Desplegable lateral etiqueta="Tema de la aplicación" valor={modoTema} alElegir={(k) => cambiarTema(k as 'oscuro' | 'claro' | 'sistema')}
             icono={modoTema === 'sistema' ? <Monitor size={18} strokeWidth={1.75} /> : oscuro ? <Moon size={18} strokeWidth={1.75} /> : <Sun size={18} strokeWidth={1.75} />}
             textoBoton={`Tema: ${NOMBRE_TEMA[modoTema]}`} opciones={[{ k: 'oscuro', t: 'Oscuro' }, { k: 'claro', t: 'Claro' }, { k: 'sistema', t: 'Igual que Windows' }]} />
           <Desplegable lateral etiqueta="Tamaño de letra" valor={String(zoomSel ?? estado?.zoom ?? 1)} icono={<Type size={18} strokeWidth={1.75} />} textoBoton={`Letra: ${Math.round((zoomSel ?? estado?.zoom ?? 1) * 100)} %`}
             alElegir={(k) => { setZoomSel(Number(k)); void window.kit.zoom(Number(k)) }}
             opciones={[{ k: '1', t: 'Normal (100 %)' }, { k: '1.15', t: 'Grande (115 %)' }, { k: '1.3', t: 'Mayor (130 %)' }, { k: '1.5', t: 'Máximo (150 %)' }]} />
+          <button className="nav" title="Ayuda (F1)" aria-label="Ayuda (F1)" onClick={() => setAyudaAbierta(true)}><CircleHelp size={18} strokeWidth={1.75} /></button>
+          {estado?.apoyo && <button className="nav" title="Apoyar el proyecto" aria-label="Apoyar el proyecto" onClick={() => void window.kit.donar()}><Heart size={18} strokeWidth={1.75} /></button>}
+          </div>
         </div>
       </nav>}
       <main className="principal">
@@ -379,17 +402,19 @@ export default function App() {
         {!errorCatalogo && !catalogo && <div className="pagina cargando" role="status"><div className="cargando-logo" aria-hidden="true"><img src={logo} alt="" /></div><h1 tabIndex={-1}>Cargando el kit…</h1><p className="vacio">Un momento, preparo las herramientas.</p></div>}
         {/* Las solapas van siempre arriba, antes del contenido (antes las de «Estado del equipo» quedaban debajo de la pantalla) */}
         {catalogo && simple && <Solapas etiqueta="Qué quieres hacer" activo={vista} alCambiar={(id) => { if (id === 'informe') { setEntregaAbierta(true); return } setVista(id) }}
-          items={[{ id: 'inicio', texto: 'Inicio' }, { id: 'revision', texto: 'Revisar mi equipo' }, { id: 'arreglar', texto: 'Arreglarlo' }, { id: 'informe', texto: 'Mi informe' }]} />}
+          items={[{ id: 'inicio', texto: 'Inicio' }, { id: 'revision', texto: 'Revisar mi equipo' }, { id: 'arreglar', texto: 'Arreglarlo' }, { id: 'guiada', texto: 'Puesta a punto' }, { id: 'informe', texto: 'Mi informe' }]} />}
         {catalogo && !simple && enRevisar && <Solapas etiqueta="Revisar" activo={vista}
-          alCambiar={(id) => { if (id === 'antivirus') { window.kit.abrirAntivirus().then((r) => setPie(r.mensaje)).catch(() => setPie('No se pudo abrir el antivirus.')); return } setVista(id) }}
-          items={[{ id: 'inicio', texto: 'Resumen' }, { id: 'revision', texto: 'Revisión total' }, { id: 'diagnostico', texto: 'Diagnóstico' }, { id: 'discos', texto: 'Discos' }, { id: 'equilibrio', texto: 'Qué lo frena' }, ...(estado?.antivirus ? [{ id: 'antivirus', texto: 'Antivirus' }] : [])]} />}
-        {catalogo && enArreglar && <Solapas etiqueta="Arreglar" activo={vista} alCambiar={(id) => { if (id !== 'arreglar' && id !== 'combos') ultimaPag.current = id; setVista(id) }}
-          items={[{ id: 'arreglar', texto: 'Por síntoma' }, { id: 'combos', texto: 'Combos' }, ...PAGS_LIMPIAR.filter((p) => paginas.includes(p)).map(tabPag), { id: 'ajustes', texto: 'Ajustes de Windows' }]} />}
+          alCambiar={(id) => { if (id === 'antivirus') { window.kit.abrirAntivirus().then((r) => setPie(r.mensaje)).catch(() => setPie('No se pudo abrir Nitrit0 Verdict.')); return } setVista(id) }}
+          items={[{ id: 'inicio', texto: 'Resumen' }, { id: 'revision', texto: 'Revisión total' }, { id: 'diagnostico', texto: 'Diagnóstico' }, { id: 'discos', texto: 'Discos' }, { id: 'equilibrio', texto: 'Qué lo frena' }, ...(estado?.antivirus ? [{ id: 'antivirus', texto: 'Revisar archivos' }] : [])]} />}
+        {catalogo && !simple && enArreglar && <Solapas etiqueta="Arreglar" activo={vista} alCambiar={(id) => { if (id !== 'arreglar' && id !== 'combos' && id !== 'nuevo') ultimaPag.current = id; setVista(id) }}
+          items={[{ id: 'arreglar', texto: 'Por síntoma' }, { id: 'combos', texto: 'Combos' }, { id: 'nuevo', texto: 'Equipo nuevo' }, ...PAGS_LIMPIAR.filter((p) => paginas.includes(p)).map(tabPag), { id: 'ajustes', texto: 'Ajustes de Windows' }]} />}
         {catalogo && enHerr && <Solapas etiqueta="Herramientas" activo={vista} alCambiar={(id) => { ultimaPag.current = id; setVista(id) }}
           items={PAGS_HERR.filter((p) => paginas.includes(p)).map(tabPag)} />}
         {catalogo && vista === 'portada' && (
           <Tareas instalada={estado?.instalada === true} hayInstalacion={estado?.hayInstalacion === true} puedeInstalar={estado?.puedeInstalar === true} memoriaAuto={estado?.memoriaAuto === true} alInstalar={instalar} alQuitarInstalacion={quitarInstalacion} alMemoria={() => void liberarMemoria()} alMemoriaAuto={(on) => void cambiarMemoriaAuto(on)} perfil={estado?.perfil ?? null} arranque={estado?.arranque === true} alPerfil={(id) => void elegirPerfil(id)} alArranque={(on) => void cambiarArranque(on)} elementos={visibles} favoritas={favoritas} ocupado={enMarcha} totalHerramientas={visibles.length}
-            alLanzar={lanzar} alDiagnostico={() => setVista('diagnostico')} alCombos={() => setVista('combos')} alAjustes={() => { ultimaPag.current = 'ajustes'; setVista('ajustes') }} alHerramientas={() => setVista(ultimaPag.current)} alEntrega={() => setEntregaAbierta(true)} />
+            alReiniciar={reiniciar} alArreglar={() => setVista('arreglar')} alNuevo={() => setVista('nuevo')}
+            alLimpiar={() => { if (!estado?.limpieza) { setVista(slug('Reparar y mantener')); return } window.kit.abrirLimpieza().then((r) => setPie(r.mensaje)).catch(() => setPie('No se pudo abrir la limpieza.')) }}
+            alLanzar={lanzar} alDiagnostico={() => { setVista('diagnostico'); void empezarDx('Rapido') }} alCombos={() => setVista('combos')} alAjustes={() => { ultimaPag.current = 'ajustes'; setVista('ajustes') }} alHerramientas={() => setVista(ultimaPag.current)} alEntrega={() => setEntregaAbierta(true)} />
         )}
         {catalogo && vista === 'inicio' && (
           <Inicio elementos={permitidos} favoritas={favoritas} alLanzar={lanzar} ocupado={enMarcha} encolar={puedeEncolar}
@@ -405,6 +430,8 @@ export default function App() {
         {catalogo && vista === 'discos' && <Discos admin={estado?.admin} />}
         {catalogo && vista === 'arreglar' && panelAuto}
         {catalogo && vista === 'combos' && (auto ? panelAuto : <Combos ocupado={enMarcha} alPedir={pedir} alEjecutar={(p) => void empezarCombo(p)} />)}
+        {catalogo && vista === 'nuevo' && <EquipoNuevo elementos={visibles} ocupado={enMarcha} alLanzar={lanzar} alPedir={pedir}
+          alInforme={() => setEntregaAbierta(true)} alDiagnostico={() => { setVista('diagnostico'); void empezarDx('Rapido') }} />}
         {catalogo && vista === 'diagnostico' && (
           <Diagnostico dx={dx} funcionando={dxCorriendo} ocupado={enMarcha} ficha={ficha} soluciones={catalogo.soluciones} elementos={visibles}
             alFicha={() => setFichaAbierta(true)} alTaller={() => { setTallerPendiente(true); setFichaAbierta(true) }} alEmpezar={(m) => void empezarDx(m)} alCancelar={detenerDx} alLanzar={lanzar} alInformeEntrega={() => setEntregaAbierta(true)} />
@@ -415,12 +442,15 @@ export default function App() {
             ocupado={enMarcha && !puedeEncolar} consulta={consulta} alConsulta={setConsulta} buscadorRef={buscador} alFavorita={alFavorita} alLanzar={lanzar} />
         )}
         {catalogo && vista === 'ajustes' && <Ajustes />}
+        {catalogo && vista === 'deshacer' && <div className="pagina"><PageHeader titulo="Deshacer cambios" subtitulo="Si algo no va bien después de usar el kit, aquí vuelve a como estaba. Lo que se borró (temporales, papelera) no se recupera." /><HistorialCambios ocupado={enMarcha} /></div>}
         {catalogo && vista === 'ejecucion' && (ejec
           ? <EjecucionVista e={ejec} alCancelar={cancelar} alVolver={() => setVista(previa.current)} alMensaje={setPie} siguiente={siguienteTras(ejec.id)} cola={cola} detallesAbiertos={estado?.modo === 'tecnico'} alQuitarDeCola={(id) => void window.kit.colaQuitar(id)} alVaciarCola={() => void window.kit.colaVaciar()} />
           : <div className="pagina"><p className="vacio">No hay ninguna ejecución reciente.</p></div>)}
+        {/* Al final: oculta no debe quitarle el foco a la pantalla visible, que se busca por el primer título */}
+        {catalogo && simple && guiadaVista && <Guiada visible={vista === 'guiada'} ejec={ejec} ocupado={enMarcha} alElevar={() => { setPie('Pidiendo permiso de administrador…'); window.kit.elevar().then((r) => setPie(r.mensaje)).catch(() => setPie('No se pudo pedir el permiso de administrador.')) }} />}
         </ErrorBoundary>
       </main>
-      <div className="pie-estado" role="status" aria-live="polite"><span>{pie}</span>{estado && (simple ? <><button className="enlace al-final" onClick={() => setAyudaAbierta(true)}>Ayuda</button>{estado.ocultarPeligro && <button className="enlace" onClick={() => void window.kit.donar()}>Apoyar el proyecto</button>}<button className="enlace" onClick={siguienteTema}>Tema: {NOMBRE_TEMA[modoTema]}</button><button className="enlace" onClick={cambiarModo}>Modo técnico</button></> : <span className="num al-final">{estado.kit}</span>)}</div>
+      <div className="pie-estado" role="status" aria-live="polite"><span>{pie}</span>{estado && (simple ? <><button className="enlace al-final" onClick={() => setAyudaAbierta(true)}>Ayuda</button>{estado.apoyo && <button className="enlace" onClick={() => void window.kit.donar()}>Apoyar el proyecto</button>}<button className="enlace" onClick={siguienteTema}>Tema: {NOMBRE_TEMA[modoTema]}</button><button className="enlace" onClick={cambiarModo}>Modo técnico</button></> : <span className="num al-final">{estado.kit}</span>)}</div>
       <Confirmar abierto={!!dialogo} titulo={dialogo?.titulo ?? ''} texto={dialogo?.texto ?? ''} detalle={dialogo?.detalle} textoOk={dialogo?.textoOk ?? ''} textoNo={dialogo?.textoNo}
         alAceptar={() => dialogo?.alAceptar()} alCancelar={() => setDialogo(null)} />
       <PerfilDialogo abierto={!!estado && !simple && !estado.preguntado && !perfilCerrado && !!catalogo && !enMarcha} alElegir={(id) => void elegirPerfil(id)} alCerrar={cerrarPerfil} />

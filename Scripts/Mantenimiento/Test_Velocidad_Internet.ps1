@@ -65,5 +65,10 @@ if ($sMax -gt 0 -and $bMax -gt 0 -and $sMax -lt ($bMax / 20)) { Write-Output "  
 if ($med -ge 100) { Write-Output "  $($E.Aviso) La latencia es alta (100 ms o más): suele notarse en videollamadas y juegos. Prueba con cable en vez de Wi-Fi." }
 if ($var -ge 50) { Write-Output "  $($E.Aviso) La latencia varía mucho entre mediciones: típico de un Wi-Fi saturado o con poca cobertura." }
 Write-Output "  $($E.Info) Una medición suelta no es definitiva: repítela en otro momento del día. Hacia otros sitios la velocidad puede ser distinta."
+$antes = @(Add-Medida 'velocidad' @{ bajada = $bMax; subida = $sMax; latencia = $med })
+if ($antes.Count) {
+    Write-Output "`n  $($E.Info) Mediciones anteriores en este equipo:"
+    foreach ($m in @($antes | Select-Object -Last 5)) { Write-Output ("      {0}   bajada {1} · subida {2} Mbit/s · latencia {3} ms" -f ([datetime]$m.fecha).ToString('dd/MM/yyyy HH:mm'), $m.bajada, $m.subida, $m.latencia) }
+}
 Write-Log "Test_Velocidad_Internet: bajada $bMax Mbit/s, subida $sMax Mbit/s, latencia $med ms"
 exit 0

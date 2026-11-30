@@ -53,12 +53,13 @@ if (Test-Path "$env:SystemDrive\Windows.old") {
 
 # 2. Desglose de carpetas del usuario actual y ocultas típicas (Backups de iPhone, instaladores...)
 Write-Output "`n--- $($E.Lupa) 2. DESGLOSE DE CARPETAS DE TU USUARIO ($env:USERNAME) ---"
+$cu = Get-CarpetasUsuario   # donde estén de verdad: pueden haberse movido a OneDrive o a otro disco
 $RutasUsuario = [ordered]@{
-    "Descargas (Downloads)"         = "$env:USERPROFILE\Downloads"
-    "Escritorio (Desktop)"          = "$env:USERPROFILE\Desktop"
-    "Documentos (Documents)"        = "$env:USERPROFILE\Documents"
-    "Vídeos (Videos)"               = "$env:USERPROFILE\Videos"
-    "Imágenes (Pictures)"           = "$env:USERPROFILE\Pictures"
+    "Descargas (Downloads)"         = $cu.Downloads
+    "Escritorio (Desktop)"          = $cu.Desktop
+    "Documentos (Documents)"        = $cu.Documents
+    "Vídeos (Videos)"               = $cu.Videos
+    "Imágenes (Pictures)"           = $cu.Pictures
     "OneDrive (Sincronizado local)" = "$env:USERPROFILE\OneDrive"
     "AppData\Local (Cachés/Apps)"   = "$env:LOCALAPPDATA"
     "AppData\Roaming (Datos Apps)"  = "$env:APPDATA"
@@ -122,6 +123,16 @@ if ($Grandes.Count -gt 0) {
 } else {
     Write-Output "  $($E.OK) No se encontraron archivos individuales de más de 200 MB en las carpetas de usuario."
 }
+
+# Descargas que nadie toca desde hace meses: suele ser lo más fácil de recuperar, pero lo decide la persona
+$desc = $cu.Downloads; $limite = (Get-Date).AddDays(-90)
+$viejas = @(Get-ChildItem -LiteralPath $desc -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'desktop.ini' -and $_.LastWriteTime -lt $limite -and $_.CreationTime -lt $limite } | Sort-Object Length -Descending)
+Write-Output "`n  $($E.Lupa) Descargas sin tocar en más de 90 días (solo la carpeta Descargas de este usuario):"
+if ($viejas.Count) {
+    Write-Output ("    {0} archivo(s), {1:N2} GB. Los más grandes:" -f $viejas.Count, (($viejas | Measure-Object Length -Sum).Sum / 1GB))
+    foreach ($v in @($viejas | Select-Object -First 10)) { Write-Output ("      {0,8:N1} MB  {1}  {2}" -f ($v.Length / 1MB), $v.LastWriteTime.ToString('dd/MM/yyyy'), $v.Name) }
+    Write-Output "    $($E.Info) No se borra nada: revísalos con el dueño del equipo."
+} else { Write-Output "    $($E.OK) No hay descargas antiguas." }
 
 Write-Output "`n========================================================"
 Write-Output "  $($E.OK) ANÁLISIS DE ESPACIO COMPLETADO"

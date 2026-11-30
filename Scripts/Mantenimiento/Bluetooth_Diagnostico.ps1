@@ -55,7 +55,7 @@ if ($SoloAnalizar) { Write-Output "`n  $($E.Info) Solo análisis: no se ha cambi
 if (-not $arreglos.Count) { Exit-Kit 'Error' 'Sin adaptador no hay nada que reparar desde aquí: revisa la BIOS y los drivers del fabricante (Drivers del fabricante en el kit).' }
 
 $aplicar = [bool]$Reparar
-if (-not $aplicar -and -not $SinPreguntas) { $aplicar = [bool](Confirm-Accion "Se pueden aplicar $($arreglos.Count) reparación(es) de Bluetooth (servicio en inicio manual y arrancado, adaptador reiniciado).`n`nNo se borra ningún emparejamiento.`n`n¿Aplicarlas ahora?" 'Nitrit0 Kit' -Siempre) }
+if (-not $aplicar -and -not $SinPreguntas) { $aplicar = [bool](Confirm-Accion "Se pueden aplicar $($arreglos.Count) reparación(es) de Bluetooth (servicio en inicio manual y arrancado, adaptador reiniciado).`n`nNo se borra ningún emparejamiento.`n`n¿Aplicarlas ahora?" 'Nitrit0 Total Repair' -Siempre) }
 if (-not $aplicar) { Exit-Kit 'Error' "$($problemas.Count) problema(s) de Bluetooth sin reparar." }
 
 Assert-Admin 'reparar el Bluetooth'

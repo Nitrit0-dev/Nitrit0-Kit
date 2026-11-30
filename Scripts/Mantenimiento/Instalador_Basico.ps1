@@ -28,16 +28,22 @@ $CatalogoApps = @(
        Url = 'https://www.rarlab.com/rar/winrar-x64-701es.exe'; Dominio = 'www.rarlab.com'; Firmante = 'win\.rar GmbH'; Tipo = 'EXE'; Args = '/S' }
     @{ Id = '7zip.7zip';                        Nombre = '7-Zip (compresor gratuito)';                   Defecto = $false; Rutas = @("$PF\7-Zip\7zFM.exe")
        GitHub = 'ip7z/7zip'; AssetRegex = '^7z.*-x64\.exe$'; Url = 'https://www.7-zip.org/a/7z2606-x64.exe'; Dominio = 'www.7-zip.org'; Sha256 = '9B697F65ECC2D9B0152F5EE96D72DDE522A7827690349D9307935DACF40F42EC'; Tipo = 'EXE'; Args = '/S' }
-    @{ Id = 'Foxit.FoxitReader';                Nombre = 'Foxit PDF Reader';                             Defecto = $true;  Rutas = @("$PF86\Foxit Software\Foxit PDF Reader\FoxitPDFReader.exe", "$PF\Foxit Software\Foxit PDF Reader\FoxitPDFReader.exe") }
+    @{ Id = 'Foxit.FoxitReader';                Nombre = 'Foxit PDF Reader';                             Defecto = $true;  Rutas = @("$PF86\Foxit Software\Foxit PDF Reader\FoxitPDFReader.exe", "$PF\Foxit Software\Foxit PDF Reader\FoxitPDFReader.exe")
+       Manifiesto = 'f/Foxit/FoxitReader'; Dominio = 'cdn01.foxitsoftware.com'; Tipo = 'EXE'; Args = '/quiet' }
     @{ Id = 'VideoLAN.VLC';                     Nombre = 'VLC media player';                             Defecto = $true;  Rutas = @("$PF\VideoLAN\VLC\vlc.exe", "$PF86\VideoLAN\VLC\vlc.exe")
        UrlIndice = 'https://get.videolan.org/vlc/last/win64/'; Patron = 'vlc-[\d.]+-win64\.exe'; Dominio = 'get.videolan.org'; Firmante = 'VideoLAN'; Tipo = 'EXE'; Args = '/S' }
-    @{ Id = 'CodecGuide.K-LiteCodecPack.Basic'; Nombre = 'K-Lite Codec Pack Basic';                      Defecto = $true;  Rutas = @("$PF86\K-Lite Codec Pack\CodecTweakTool.exe") }
+    @{ Id = 'CodecGuide.K-LiteCodecPack.Basic'; Nombre = 'K-Lite Codec Pack Basic';                      Defecto = $true;  Rutas = @("$PF86\K-Lite Codec Pack\CodecTweakTool.exe")
+       Manifiesto = 'c/CodecGuide/K-LiteCodecPack/Basic'; Dominio = 'files2.codecguide.com'; Tipo = 'EXE'; Args = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' }
     @{ Id = 'AnyDeskSoftwareGmbH.AnyDesk';      Nombre = 'AnyDesk (solo si alguien de confianza te lo pide)'; Defecto = $false; Rutas = @("$PF86\AnyDesk\AnyDesk.exe", "$PF\AnyDesk\AnyDesk.exe")
        Url = 'https://download.anydesk.com/AnyDesk.exe'; Dominio = 'download.anydesk.com'; Firmante = 'AnyDesk|philandro'; Tipo = 'EXE'; Args = "--install `"$PF86\AnyDesk`" --silent" }
-    @{ Id = 'Notepad++.Notepad++';              Nombre = 'Notepad++ (editor de texto)';                  Defecto = $true;  Rutas = @("$PF\Notepad++\notepad++.exe", "$PF86\Notepad++\notepad++.exe") }
-    @{ Id = 'Microsoft.PowerShell';             Nombre = 'PowerShell 7';                                 Defecto = $false; Rutas = @("$PF\PowerShell\7\pwsh.exe") }
-    @{ Id = 'Discord.Discord';                  Nombre = 'Discord (chat y voz)';                         Defecto = $false; Rutas = @("$env:LOCALAPPDATA\Discord\Update.exe") }
-    @{ Id = 'Valve.Steam';                      Nombre = 'Steam (juegos)';                               Defecto = $false; Rutas = @("$PF86\Steam\steam.exe") }
+    @{ Id = 'Notepad++.Notepad++';              Nombre = 'Notepad++ (editor de texto)';                  Defecto = $true;  Rutas = @("$PF\Notepad++\notepad++.exe", "$PF86\Notepad++\notepad++.exe")
+       Manifiesto = 'n/Notepad++/Notepad++'; Dominio = 'github.com'; Tipo = 'EXE'; Args = '/S' }
+    @{ Id = 'Microsoft.PowerShell';             Nombre = 'PowerShell 7';                                 Defecto = $false; Rutas = @("$PF\PowerShell\7\pwsh.exe")
+       Manifiesto = 'm/Microsoft/PowerShell'; Version = '^7\.6\.'; Dominio = 'github.com'; Tipo = 'MSI'; Args = '/qn /norestart' }   # 7.6 LTS: desde la 7.7 ya no hay .msi
+    @{ Id = 'Discord.Discord';                  Nombre = 'Discord (chat y voz)';                         Defecto = $false; Rutas = @("$env:LOCALAPPDATA\Discord\Update.exe")
+       Manifiesto = 'd/Discord/Discord'; Dominio = 'stable.dl2.discordapp.net'; Tipo = 'EXE'; Args = '-s' }
+    @{ Id = 'Valve.Steam';                      Nombre = 'Steam (juegos)';                               Defecto = $false; Rutas = @("$PF86\Steam\steam.exe")
+       Manifiesto = 'v/Valve/Steam'; Dominio = 'cdn.akamai.steamstatic.com'; Tipo = 'EXE'; Args = '/S' }
 )
 # Office 2013 y la licencia de WinRAR solo existen en el pack personal: sin la carpeta, la opción no aparece
 if (Test-Path -LiteralPath (Join-Path (Get-KitRaiz) 'Apps\Instaladores\Office2013')) { $CatalogoApps += @{ Id = 'OFFICE2013_LOCAL'; Nombre = 'Microsoft Office 2013 ProPlus (desde el pendrive, con su clave)'; Defecto = $false } }
@@ -82,13 +88,36 @@ function Copy-LicenciaWinRAR($lic) {
     }
 }
 
+# Sin winget (Windows LTSC, por ejemplo) la versión, la dirección y la huella se leen del mismo manifiesto que usaría winget
+function Get-InstaladorWinget($a) {
+    $base = "manifests/$($a.Manifiesto -replace '\+', '%2B')"
+    try {
+        $lista = Invoke-RestMethod "https://api.github.com/repos/microsoft/winget-pkgs/contents/$base" -Headers @{ 'User-Agent' = 'Mozilla/5.0 Nitrit0-Diagnostico' } -TimeoutSec 30 -ErrorAction Stop
+        $version = $lista | Where-Object { $_.type -eq 'dir' -and $_.name -match '^\d' -and (-not $a.Version -or $_.name -match $a.Version) } |
+            Sort-Object { [regex]::Replace($_.name, '\d+', [Text.RegularExpressions.MatchEvaluator] { param($n) $n.Value.PadLeft(10, '0') }) } | Select-Object -Last 1
+        if (-not $version) { return }
+        $texto = (Invoke-WebRequest -Uri "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/$base/$($version.name)/$($a.Id -replace '\+', '%2B').installer.yaml" -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop).Content
+    } catch { Write-Log "Manifiesto de $($a.Id) no disponible: $($_.Exception.Message)" 'AVISO'; return }
+    $ext = if ($a.Tipo -eq 'MSI') { 'msi' } else { 'exe' }
+    # Cada instalador de la lista empieza por «- » sin sangría; la lista acaba en la siguiente clave sin sangría
+    $bloques = @(($texto -split '(?m)^Installers:\s*$', 2)[1] -split '(?m)^(?=[A-Za-z])', 2)[0] -split '(?m)^- '
+    foreach ($arq in 'x64', 'x86') {
+        foreach ($b in $bloques) {
+            if ($b -notmatch "(?m)^\s*Architecture:\s*$arq\s*$") { continue }
+            $u = [regex]::Match($b, "(?m)^\s*InstallerUrl:\s*(https://\S+\.$ext)\s*$"); $h = [regex]::Match($b, '(?m)^\s*InstallerSha256:\s*([0-9A-Fa-f]{64})\s*$')
+            if ($u.Success -and $h.Success) { return @{ Url = $u.Groups[1].Value; Sha256 = $h.Groups[1].Value } }
+        }
+    }
+}
+
 function Install-Directo($a) {
-    if (-not ($a.Url -or $a.UrlIndice)) { return $false }
+    if (-not ($a.Url -or $a.UrlIndice -or $a.Manifiesto)) { return $false }
     $url = $a.Url
     # VLC cambia de versión y retira la anterior: el nombre del instalador se lee del listado oficial
     if ($a.UrlIndice) { try { $m = [regex]::Match((Invoke-WebRequest -Uri $a.UrlIndice -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop).Content, $a.Patron); if ($m.Success) { $url = $a.UrlIndice + $m.Value } } catch { } }
-    if (-not $url) { Write-Host "    $($E.Error) No se pudo averiguar la versión actual de $($a.Nombre)."; return $false }
     $dominio = $a.Dominio; $sha256 = $a.Sha256
+    if ($a.Manifiesto) { $m = Get-InstaladorWinget $a; if ($m) { $url = $m.Url; $sha256 = $m.Sha256 } }
+    if (-not $url) { Write-Host "    $($E.Error) No se pudo averiguar la versión actual de $($a.Nombre)."; return $false }
     # Última versión desde GitHub, solo si publica su SHA-256 (7-Zip no lleva firma); si la API no responde, queda la URL fija de 7-zip.org con su huella
     if ($a.GitHub) {
         try {
@@ -108,7 +137,7 @@ function Install-Directo($a) {
         if (-not (Get-Descarga $url $tmp 240 3 "Descarga de $($a.Id)")) { Write-Host "    $($E.Error) No se pudo descargar (¿hay Internet?)."; return $false }
         Write-Host ("    $($E.OK) Descargado ({0:N1} MB). Verificando firma digital…" -f ((Get-Item -LiteralPath $tmp).Length / 1MB))
         if ($sha256) {
-            # Sin firma Authenticode (7-Zip): la huella SHA-256 de esta versión concreta, comprobada contra el instalador de su GitHub oficial
+            # Con huella conocida (7-Zip, que no lleva firma, y los de manifiesto) se compara la SHA-256 de esta versión concreta
             $hash = (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash
             if ($hash -ne $sha256) { Write-Host "    $($E.Error) La huella SHA-256 no coincide con la esperada ($hash). No se instala."; Write-Log "Huella inesperada en $($a.Id): $hash" 'ERROR'; return $false }
         } else {
@@ -120,7 +149,8 @@ function Install-Directo($a) {
         }
         Write-Host "    $($E.Reloj) Instalando en silencio (máx. $TiempoDirecto s)…"
         $r = if ($a.Tipo -eq 'MSI') { Invoke-Proceso (Join-Path $env:SystemRoot 'System32\msiexec.exe') "/i `"$tmp`" $($a.Args)" $TiempoDirecto "Instalación de $($a.Id)" } else { Invoke-Proceso $tmp $a.Args $TiempoDirecto "Instalación de $($a.Id)" }
-        if (@(3010, 1641) -contains $r.Codigo) { $Resumen.Reinicio++ }`r`n        return (($CodigosOk -contains $r.Codigo) -or (Test-AppInstalada $a))
+        if (@(3010, 1641) -contains $r.Codigo) { $Resumen.Reinicio++ }
+        return(($CodigosOk -contains $r.Codigo) -or (Test-AppInstalada $a))
     } finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
 }
 

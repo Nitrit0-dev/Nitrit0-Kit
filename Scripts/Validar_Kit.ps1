@@ -108,6 +108,14 @@ if (Test-Path -LiteralPath $ejps) {
     }
 }
 
+# 5d) Lo mismo con el grabador de pendrives
+$csGr = Join-Path $dir 'Recursos\Nit.Grabador.cs'; $dllGr = Join-Path $dir 'Recursos\Nit.Grabador.dll'; $shaGr = Join-Path $dir 'Recursos\Nit.Grabador.src.sha256'
+if (Test-Path -LiteralPath $csGr) {
+    $hgr = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes(([IO.File]::ReadAllText($csGr) -replace "`r`n", "`n")))).Replace('-', '')
+    if (-not (Test-Path -LiteralPath $dllGr) -or -not (Test-Path -LiteralPath $shaGr)) { $err.Add('Falta Recursos\Nit.Grabador.dll: ejecuta Compilar_Recursos.ps1 (sin ella no se pueden grabar pendrives).') }
+    elseif ((Get-Content -LiteralPath $shaGr -Raw).Trim() -ne $hgr) { $err.Add('Recursos\Nit.Grabador.dll no corresponde a Nit.Grabador.cs: ejecuta Compilar_Recursos.ps1.') }
+}
+
 # 6) PSScriptAnalyzer (opcional)
 if ($Analizador) {
     if (Get-Module -ListAvailable PSScriptAnalyzer) {

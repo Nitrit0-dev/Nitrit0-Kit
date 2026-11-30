@@ -75,6 +75,32 @@ foreach ($s in @(Get-CimInstance Win32_Service -Filter "StartMode='Auto'" -Error
 }
 if (-not $halladas) { Say 'ok' 'Ninguna tarea ni servicio arranca desde carpetas de usuario o temporales.' }
 
+Write-Output "  $($E.Lupa) Arranques escondidos (inicio de sesión, programas sustituidos y suscripciones WMI)"
+$raros = 0
+if ($wl) {
+    $shell = ([string]$wl.Shell).Trim(); $inicio = ([string]$wl.Userinit).Trim().TrimEnd(',').Trim()
+    if ($shell -and $shell -ne 'explorer.exe') { $raros++; Say 'aviso' "Al iniciar sesión Windows arranca algo distinto del escritorio normal: $shell" }
+    if ($inicio -and $inicio -ne "$env:SystemRoot\system32\userinit.exe" -and $inicio -ne 'userinit.exe') { $raros++; Say 'aviso' "El programa de inicio de sesión (Userinit) está modificado: $inicio" }
+}
+# «Debugger» en esta clave hace que al abrir un programa se ejecute otro en su lugar: lo usan algunas utilidades y también el malware para bloquear antivirus
+foreach ($base in 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows NT\CurrentVersion\Image File Execution Options') {
+    foreach ($k in @(Get-ChildItem -LiteralPath $base -ErrorAction SilentlyContinue)) {
+        $dbg = [string]$k.GetValue('Debugger'); if (-not $dbg) { continue }
+        $raros++; Say $(if ($dbg -match '(?i)\\procexp(64)?\.exe') { 'info' } else { 'aviso' }) "Al abrir $($k.PSChildName) se ejecuta en su lugar: $dbg"
+    }
+}
+$sinWmi = $false
+foreach ($clase in 'CommandLineEventConsumer', 'ActiveScriptEventConsumer') {
+    try {
+        foreach ($c in @(Get-CimInstance -Namespace 'root/subscription' -ClassName $clase -ErrorAction Stop)) {
+            $que = if ($clase -eq 'CommandLineEventConsumer') { "$($c.ExecutablePath) $($c.CommandLineTemplate)".Trim() } else { "script $($c.ScriptingEngine) $($c.ScriptFileName)".Trim() }
+            $raros++; Say 'aviso' "Suscripción WMI «$($c.Name)»: Windows ejecuta esto solo cuando ocurre un suceso: $que (si no hay software de gestión que la use, analiza el equipo)"
+        }
+    } catch { $sinWmi = $true }
+}
+if ($sinWmi) { Say 'info' 'Las suscripciones WMI no se pudieron revisar: hace falta abrir como administrador.' }
+elseif (-not $raros) { Say 'ok' 'Sin arranques escondidos ni programas sustituidos.' }
+
 Write-Output "`n  $(if ($avisos) { $E.Aviso + " $avisos punto(s) a revisar (no tienen por qué ser un problema: míralos con calma)." } else { $E.OK + ' Sin puntos que revisar.' })"
 Write-Log "Auditoria_Seguridad: $avisos aviso(s)"
 Exit-Kit 'Ok'

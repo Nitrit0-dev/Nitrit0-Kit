@@ -14,8 +14,16 @@ Write-Output "  $($E.Lupa) Repaso antes de borrar el equipo:`n"
 # 1. Datos de los usuarios
 $raizUsuarios = Split-Path $env:USERPROFILE -Parent
 foreach ($u in Get-ChildItem -LiteralPath $raizUsuarios -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'Public', 'Default', 'Default User', 'All Users' }) {
-    $tam = 0; foreach ($c in 'Desktop', 'Documents', 'Pictures', 'Videos', 'Music', 'Downloads') { $p = Join-Path $u.FullName $c; if (Test-Path -LiteralPath $p) { $tam += (Get-ChildItem -LiteralPath $p -Recurse -File -Force -ErrorAction SilentlyContinue 2>$null | Measure-Object Length -Sum).Sum } }
-    Write-Output ("  $(if ($tam -gt 50MB) { $E.Aviso } else { $E.OK }) Usuario {0}: {1:N1} GB en sus carpetas personales" -f $u.Name, ($tam / 1GB))
+    $reales = Get-CarpetasUsuario $u.FullName
+    $rutas = @(foreach ($c in 'Desktop', 'Documents', 'Pictures', 'Videos', 'Music', 'Downloads') { $reales[$c]; Join-Path $u.FullName $c }) | Sort-Object -Unique
+    $tam = 0; $pegas = ''
+    foreach ($p in $rutas) {
+        try { if (-not (Test-Path -LiteralPath $p -ErrorAction Stop)) { continue } } catch { $pegas = ' (alguna carpeta no se ha podido leer)'; continue }
+        $m = Get-TamanoCarpeta $p; $tam += $m.Bytes
+        if ($m.SinLeer) { $pegas = ' (alguna carpeta no se ha podido leer)' }
+    }
+    if (-not $reales.Leido) { $pegas += ' (sesión cerrada: solo se ha mirado dentro de su perfil, no OneDrive ni otros discos)' }
+    Write-Output ("  $(if ($tam -gt 50MB -or $pegas) { $E.Aviso } else { $E.OK }) Usuario {0}: {1:N1} GB en sus carpetas personales$pegas" -f $u.Name, ($tam / 1GB))
 }
 Write-Output "      Si el cliente quiere conservar algo, haz antes «Copia de datos del usuario». Después no se puede recuperar."
 

@@ -117,7 +117,7 @@ export default function Arreglar(p: Props) {
 function CopiarOcurrido({ auto, lineas }: { auto: Auto; lineas: string[] }) {
   const [copiado, setCopiado] = useState(false)
   const copiar = async () => {
-    const texto = ['Nitrit0 Kit: lo ocurrido', auto.error ?? '', ...auto.pasos.filter((x) => x.estado !== 'espera').map((x) => `- ${x.titulo}: ${x.texto || x.estado}`), '', ...lineas.slice(-15)].filter((x) => x !== undefined).join('\n')
+    const texto = ['Nitrit0 Total Repair: lo ocurrido', auto.error ?? '', ...auto.pasos.filter((x) => x.estado !== 'espera').map((x) => `- ${x.titulo}: ${x.texto || x.estado}`), '', ...lineas.slice(-15)].filter((x) => x !== undefined).join('\n')
     try { await navigator.clipboard.writeText(texto); setCopiado(true); setTimeout(() => setCopiado(false), 2500) } catch { /* sin portapapeles */ }
   }
   return <button className="boton grande" onClick={() => void copiar()}>{copiado ? 'Copiado' : 'Copiar lo ocurrido'}</button>
@@ -151,7 +151,7 @@ function Portada({ ocupado, cliente, elementos, alEmpezar, alLanzar, alPedir, ul
   }, [abierto])
 
   return (
-    <div className="pagina facil">
+    <div className="pagina facil sintomas">
       <header className="cabecera"><div><h1 tabIndex={-1}>¿Qué le pasa a tu ordenador?</h1><p>Elige lo que más se parezca. Antes de cambiar nada te cuento qué voy a hacer y tú decides.</p></div></header>
       {ultima && (
         <section className="recom" aria-label="Tu última revisión">

@@ -124,7 +124,7 @@ $ids = @($elegidos | ForEach-Object { $_.Id })
 $peligrosos = @($ids | Where-Object { $mapa[$_].C.P })
 if ($peligrosos.Count) {
     $lista = ($peligrosos | ForEach-Object { "  · $($mapa[$_].B.N): $($mapa[$_].C.T)" }) -join "`n"
-    if (-not (Confirm-Accion "Vas a borrar datos que NO se pueden recuperar:`n`n$lista`n`n¿Seguro?" 'Nitrit0 Kit' -Siempre)) { Exit-Kit 'Cancelado' 'No se cambia nada.' }
+    if (-not (Confirm-Accion "Vas a borrar datos que NO se pueden recuperar:`n`n$lista`n`n¿Seguro?" 'Nitrit0 Total Repair' -Siempre)) { Exit-Kit 'Cancelado' 'No se cambia nada.' }
 }
 
 # ---------------------------------------------------------------- Limpiar

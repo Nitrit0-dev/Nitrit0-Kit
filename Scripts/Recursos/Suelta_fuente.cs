@@ -6,7 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 [assembly: AssemblyTitle("@TITULO@")]
-[assembly: AssemblyProduct("Nitrit0 Kit")]
+[assembly: AssemblyProduct("Nitrit0 Total Repair")]
 [assembly: AssemblyVersion("1.0.0.0")]
 static class Suelta {
     static string Q(string x) { return "'" + x.Replace("'", "''") + "'"; }

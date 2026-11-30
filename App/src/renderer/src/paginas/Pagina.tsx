@@ -42,16 +42,15 @@ export default function Pagina({ titulo, subtitulo, grupos, elementos, favoritas
   return (
     <div className="pagina">
       <PageHeader
-        titulo={buscando ? 'Resultados' : titulo}
-        subtitulo={buscando ? `${visibles.length} ${visibles.length === 1 ? 'herramienta coincide' : 'herramientas coinciden'} con «${consulta.trim()}» en todo el kit.` : subtitulo}
-        acciones={
-          <label className="buscador">
-            <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-            <input ref={buscadorRef} type="search" placeholder="Buscar en el kit" aria-label="Buscar en el kit" value={consulta} onChange={(e) => alConsulta(e.target.value)} />
-            <kbd aria-hidden="true">Ctrl+F</kbd>
-          </label>
-        }
+        titulo={buscando ? 'Resultados' : filtro === 'Favoritas' ? 'Favoritas' : titulo}
+        subtitulo={buscando ? `${visibles.length} ${visibles.length === 1 ? 'herramienta coincide' : 'herramientas coinciden'} con «${consulta.trim()}» en todo el kit.` : filtro === 'Favoritas' ? 'Tus herramientas marcadas, de todo el kit.' : subtitulo}
       />
+      <div className="barra-fija">
+      <label className="buscador">
+        <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+        <input ref={buscadorRef} type="search" placeholder="Buscar en el kit" aria-label="Buscar en el kit" value={consulta} onChange={(e) => alConsulta(e.target.value)} />
+        <kbd aria-hidden="true">Ctrl+F</kbd>
+      </label>
       {!buscando && (
         <div className="filtros" role="group" aria-label="Filtrar por grupo">
           {/* un grupo sin herramientas (por ejemplo, las de estrés en el pack público) no sale */}
@@ -60,6 +59,7 @@ export default function Pagina({ titulo, subtitulo, grupos, elementos, favoritas
           ))}
         </div>
       )}
+      </div>
       {secciones.length === 0 && (
         <Vacio>
           {buscando

@@ -13,8 +13,10 @@ $raiz = Split-Path -Parent $PSScriptRoot
 $packs = Join-Path (Split-Path -Parent $raiz) 'Nitrit0_Packs'
 if (-not $Carpeta) { $Carpeta = Join-Path $packs 'Nitrit0_Kit_Lite' }
 if (-not $Destino) { $Destino = Join-Path $packs 'Release' }
-if (-not (Test-Path -LiteralPath (Join-Path $Carpeta 'Nitrit0.exe'))) { throw "No encuentro $Carpeta\Nitrit0.exe. Genera antes el pack: Scripts\Crear_Packs.ps1 -Lite" }
+if (-not (Test-Path -LiteralPath (Join-Path $Carpeta 'Nitrit0_Total_Repair.exe'))) { throw "No encuentro $Carpeta\Nitrit0_Total_Repair.exe. Genera antes el pack: Scripts\Crear_Packs.ps1 -Lite" }
 if (Test-Path -LiteralPath (Join-Path $Carpeta 'Scripts\Mantenimiento\Clonar_Disco.ps1')) { throw 'El pack lleva Clonar_Disco.ps1: no es un pack público.' }
+if (Test-Path -LiteralPath (Join-Path $Carpeta 'Scripts\Grabar_Motor.ps1')) { throw 'El pack lleva Grabar_Motor.ps1: no es un pack público.' }
+if (Test-Path -LiteralPath (Join-Path $Carpeta 'Scripts\Recursos\Nit.Grabador.dll')) { throw 'El pack lleva Nit.Grabador.dll: no es un pack público.' }
 if (Test-Path -LiteralPath (Join-Path $Carpeta 'Apps\Disk')) { throw 'El pack lleva herramientas de terceros en Apps: no es un pack Lite.' }
 $sz = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
 if (-not $sz) { foreach ($c in "$env:ProgramFiles\7-Zip\7z.exe", "${env:ProgramFiles(x86)}\7-Zip\7z.exe") { if (Test-Path -LiteralPath $c) { $sz = $c; break } } }

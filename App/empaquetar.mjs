@@ -38,8 +38,8 @@ const salida = await packager({
   ignore: [/^\/(src|node_modules|bin|build|datos|docs)(\/|$)/, /^\/(empaquetar\.mjs|electron\.vite\.config\.ts|tsconfig\.json|DESIGN\.md|Gemini\.txt|package-lock\.json|captura_.*|revision_.*)$/],
   win32metadata: {
     CompanyName: 'Nitrit0',
-    FileDescription: 'Nitrit0 Kit',
-    ProductName: 'Nitrit0 Kit',
+    FileDescription: 'Nitrit0 Total Repair',
+    ProductName: 'Nitrit0 Total Repair',
     'requested-execution-level': 'requireAdministrator'
   }
 })

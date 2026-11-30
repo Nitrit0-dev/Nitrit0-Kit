@@ -9,8 +9,8 @@ Lectura: app de taller para un técnico, en lenguaje de banco de trabajo, dial E
 - **Neutros cálidos casi negros, un solo acento cian (#22D3EE, el del kit).** El acento solo marca lo seleccionado, la acción principal y el foco. Estados: verde, ámbar y rojo, solo para estados reales.
 - **IBM Plex Sans y Plex Mono, empaquetadas.** Carácter de manual de servicio e instrumento de medida, humanista y legible con tildes; Plex Mono con números tabulares para datos (rutas, GB, tiempos). No dependen de que el equipo del cliente las tenga.
 - **Listas, no mosaicos.** Hay ~100 herramientas: una fila por herramienta con su icono real, nombre, descripción y acción. Se escanea más rápido que una rejilla de tarjetas iguales.
-- **Inicio parte de la decisión del técnico:** qué le pasa a este equipo y qué hago ahora. Sin anillos ni tarjetas de métricas.
-- **Radios:** 6 px controles, 10 px superficies, sin píldoras. **Sombras:** ninguna salvo diálogos.
+- **Inicio dice cómo está el equipo y qué hacer ahora** (decisión de Juan, 2026-11-26): cuatro medidores, cuatro datos, lo que conviene mirar y cuatro accesos. Antes iba sin anillos ni tarjetas de métricas.
+- **Radios:** 10 px controles, 16 px superficies. **Ambiente** (2026-11-26): luz suave de fondo, tarjetas translúcidas, y degradado cian con halo solo en lo seleccionado del menú y en la acción principal (`--luz`, `--vidrio`, `--acento-grad`). Sin partículas ni animaciones de adorno. **Sombras:** ese halo y los diálogos.
 - **Movimiento:** un cambio de página corto (160 ms) y estados al pasar el ratón. Respeta «reducir movimiento».
 - **Iconos:** los de cada programa (extraídos del .exe) en las herramientas; Lucide solo en la navegación, trazo 1.75 uniforme.
 
